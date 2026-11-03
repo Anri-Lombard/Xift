@@ -1,0 +1,4 @@
+Xenova/all-MiniLM-L6-v2 (onnx/model_quantized.onnx, vocab.txt)
+Converted from sentence-transformers/all-MiniLM-L6-v2
+Apache-2.0
+https://huggingface.co/Xenova/all-MiniLM-L6-v2
