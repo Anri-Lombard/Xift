@@ -10,6 +10,8 @@ A Chrome extension that hides attention-grabbing slop on your X home feed. A sma
 2. Click **Load unpacked** and choose this folder.
 3. Open or reload `x.com/home`.
 
+To try the writing-pattern rules and starting weights without installing the 37 MB extension, open [docs/index.html](docs/index.html) in any browser (or serve `docs/` with GitHub Pages). It scores text patterns locally while the Chrome extension adds the local MiniLM embeddings and click-trained weights.
+
 ## What it looks at
 
 Each post gets a score from a logistic regression over these inputs:
@@ -57,4 +59,8 @@ Edit `tools/seeds.source.json`, then run `python3 tools/build_seeds.py` from thi
 
 ## Publishing
 
-`./package.sh` builds the zip for the Chrome Web Store. Listing text and permission answers are in [store/LISTING.md](store/LISTING.md), and the images are in `store/`. See [PRIVACY.md](PRIVACY.md) for the privacy policy. Licences for the bundled runtime and model are in `vendor/ort/SOURCE.txt` and `model/SOURCE.txt`.
+`./package.sh` builds the zip for the Chrome Web Store. Listing text and permission answers are in [store/LISTING.md](store/LISTING.md), and the images are in `store/`. See [PRIVACY.md](PRIVACY.md) for the privacy policy. Xift is [MIT licensed](LICENSE); licences for the bundled runtime and model are in `vendor/ort/SOURCE.txt` and `model/SOURCE.txt`.
+
+---
+
+More local-first ML tools by [@Anri-Lombard](https://github.com/Anri-Lombard): [tokentax](https://github.com/Anri-Lombard/tokentax) · [sleeptrain](https://github.com/Anri-Lombard/sleeptrain) · [sallm](https://github.com/Anri-Lombard/sallm) · [AntigravityLimits](https://github.com/Anri-Lombard/AntigravityLimits)

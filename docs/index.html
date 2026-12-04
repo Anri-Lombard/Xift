@@ -1,0 +1,961 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Xift: Test any post</title>
+    <meta
+      name="description"
+      content="Test any post against Xift's shipped writing-pattern rules and logistic regression weights directly in your browser."
+    />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --ink: #1c1b19;
+        --muted: #6a675f;
+        --line: #dedbd3;
+        --surface: #faf9f6;
+        --card: #ffffff;
+        --chosen: #e9e6de;
+        --amber: #e2a64f;
+        --amber-soft: rgba(226, 166, 79, 0.18);
+        --keep: #2f7d52;
+        --keep-soft: rgba(47, 125, 82, 0.12);
+        --hide: #b85d19;
+        --hide-soft: rgba(226, 166, 79, 0.22);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --ink: #ecebe7;
+          --muted: #a3a097;
+          --line: #3a3936;
+          --surface: #1f1e1c;
+          --card: #262522;
+          --chosen: #35332f;
+          --amber: #e2a64f;
+          --amber-soft: rgba(226, 166, 79, 0.2);
+          --keep: #6cc592;
+          --keep-soft: rgba(108, 197, 146, 0.15);
+          --hide: #efb766;
+          --hide-soft: rgba(226, 166, 79, 0.2);
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--surface);
+        color: var(--ink);
+        font: 15px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      a {
+        color: inherit;
+      }
+      .wrap {
+        max-width: 780px;
+        margin: 0 auto;
+        padding: 28px 20px 56px;
+      }
+      header {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 14px;
+        padding-bottom: 18px;
+        border-bottom: 1px solid var(--line);
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 11px;
+        text-decoration: none;
+      }
+      .brand svg {
+        width: 32px;
+        height: 32px;
+        flex: none;
+        transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      .brand:hover svg {
+        transform: rotate(-8deg);
+      }
+      .brand-text h1 {
+        margin: 0;
+        font-size: 18px;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+      }
+      .brand-text p {
+        margin: 1px 0 0;
+        font-size: 13px;
+        color: var(--muted);
+      }
+      .nav-links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 6px 12px;
+        border-radius: 999px;
+        border: 1px solid var(--line);
+        background: var(--card);
+        font-size: 13px;
+        font-weight: 500;
+        text-decoration: none;
+        transition: border-color 120ms ease-out, background-color 120ms ease-out;
+      }
+      .pill:hover {
+        border-color: var(--muted);
+      }
+      .pill.primary {
+        border-color: transparent;
+        background: var(--amber-soft);
+      }
+      .pill.primary:hover {
+        background: rgba(226, 166, 79, 0.32);
+      }
+      .intro {
+        margin: 22px 0 18px;
+        color: var(--muted);
+        font-size: 14px;
+      }
+      .intro strong {
+        color: var(--ink);
+        font-weight: 600;
+      }
+      .presets {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 12px;
+      }
+      .presets-label {
+        font-size: 13px;
+        color: var(--muted);
+        margin-right: 2px;
+      }
+      .preset-btn {
+        border: 1px solid var(--line);
+        background: var(--card);
+        color: var(--ink);
+        border-radius: 999px;
+        padding: 5px 11px;
+        font: inherit;
+        font-size: 13px;
+        cursor: pointer;
+        transition: border-color 120ms ease-out, background-color 120ms ease-out;
+      }
+      .preset-btn:hover {
+        border-color: var(--muted);
+      }
+      .preset-btn[aria-pressed='true'] {
+        border-color: var(--amber);
+        background: var(--amber-soft);
+        font-weight: 500;
+      }
+      .editor-card,
+      .result-card,
+      .info-card {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 16px;
+      }
+      .editor-card {
+        margin-bottom: 16px;
+      }
+      label.field-label {
+        display: block;
+        font-size: 13px;
+        font-weight: 500;
+        margin-bottom: 8px;
+      }
+      textarea {
+        width: 100%;
+        min-height: 122px;
+        resize: vertical;
+        padding: 11px 12px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--surface);
+        color: var(--ink);
+        font: 15px/1.48 inherit;
+      }
+      textarea:focus {
+        outline: 2px solid var(--amber);
+        outline-offset: 1px;
+        border-color: transparent;
+      }
+      .controls-row {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: flex-end;
+        gap: 14px;
+        margin-top: 14px;
+      }
+      .strictness-group {
+        min-width: 240px;
+      }
+      .sub-label {
+        display: block;
+        font-size: 12px;
+        color: var(--muted);
+        margin-bottom: 6px;
+      }
+      .choices {
+        --count: 3;
+        --at: 1;
+        position: relative;
+        display: flex;
+        padding: 2px;
+        border-radius: 9px;
+        background: var(--chosen);
+      }
+      .choices::before {
+        content: '';
+        position: absolute;
+        top: 2px;
+        bottom: 2px;
+        left: 2px;
+        width: calc((100% - 4px) / var(--count));
+        border-radius: 7px;
+        background: var(--card);
+        box-shadow: 0 0 0 1px var(--line);
+        transform: translateX(calc(100% * var(--at)));
+        transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      .choices label {
+        position: relative;
+        flex: 1;
+        padding: 5px 8px;
+        border-radius: 7px;
+        color: var(--muted);
+        font-size: 13px;
+        text-align: center;
+        cursor: pointer;
+        user-select: none;
+      }
+      .choices input {
+        position: absolute;
+        opacity: 0;
+      }
+      .choices label:has(input:checked) {
+        color: var(--ink);
+        font-weight: 500;
+      }
+      .meta-inputs {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        gap: 10px;
+      }
+      .num-field {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      .num-field span {
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .num-field input {
+        width: 88px;
+        padding: 6px 8px;
+        border: 1px solid var(--line);
+        border-radius: 7px;
+        background: var(--surface);
+        color: var(--ink);
+        font: 13px inherit;
+        font-variant-numeric: tabular-nums;
+      }
+      .ad-toggle {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 31px;
+        padding: 0 2px;
+        font-size: 13px;
+        color: var(--muted);
+        cursor: pointer;
+      }
+      .result-card {
+        margin-bottom: 16px;
+      }
+      .feed-preview {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        padding: 9px 12px;
+        border-radius: 8px;
+        border: 1px solid var(--line);
+        background: var(--surface);
+        font-size: 13px;
+        margin-bottom: 16px;
+      }
+      .feed-preview.hidden-post {
+        border-color: rgba(226, 166, 79, 0.55);
+        background: var(--hide-soft);
+      }
+      .feed-preview.shown-post {
+        border-color: rgba(47, 125, 82, 0.35);
+        background: var(--keep-soft);
+      }
+      .dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        flex: none;
+        background: var(--keep);
+      }
+      .feed-preview.hidden-post .dot {
+        background: var(--amber);
+      }
+      .feed-note {
+        flex: 1;
+        min-width: 0;
+        font-weight: 500;
+      }
+      .verdict-badge {
+        font-size: 12px;
+        font-weight: 600;
+        padding: 2px 8px;
+        border-radius: 999px;
+        background: var(--card);
+        border: 1px solid var(--line);
+        font-variant-numeric: tabular-nums;
+      }
+      .meter-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 10px;
+        margin-bottom: 8px;
+      }
+      .score-readout {
+        font-size: 26px;
+        font-weight: 650;
+        letter-spacing: -0.02em;
+        font-variant-numeric: tabular-nums;
+      }
+      .score-meta {
+        font-size: 13px;
+        color: var(--muted);
+        font-variant-numeric: tabular-nums;
+      }
+      .meter-track {
+        position: relative;
+        height: 10px;
+        border-radius: 999px;
+        background: var(--chosen);
+        overflow: visible;
+        margin-bottom: 18px;
+      }
+      .meter-fill {
+        height: 100%;
+        border-radius: 999px;
+        background: var(--keep);
+        transition: width 160ms ease-out, background-color 160ms ease-out;
+      }
+      .meter-fill.over {
+        background: var(--amber);
+      }
+      .meter-cutoff {
+        position: absolute;
+        top: -4px;
+        bottom: -4px;
+        width: 2px;
+        background: var(--ink);
+        border-radius: 1px;
+        transition: left 160ms ease-out;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13.5px;
+      }
+      th,
+      td {
+        text-align: left;
+        padding: 7px 6px;
+        border-bottom: 1px solid var(--line);
+        vertical-align: top;
+      }
+      th {
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--muted);
+      }
+      tr:last-child td {
+        border-bottom: 0;
+      }
+      .num {
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      .pos {
+        color: var(--hide);
+        font-weight: 600;
+      }
+      .neg {
+        color: var(--keep);
+        font-weight: 600;
+      }
+      .muted {
+        color: var(--muted);
+      }
+      .total-row td {
+        font-weight: 600;
+        border-top: 1px solid var(--line);
+        padding-top: 9px;
+      }
+      .stats-strip {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-top: 12px;
+        padding-top: 12px;
+        border-top: 1px solid var(--line);
+        font-size: 12.5px;
+        color: var(--muted);
+        font-variant-numeric: tabular-nums;
+      }
+      .info-card {
+        margin-bottom: 16px;
+        font-size: 14px;
+      }
+      .info-card h2 {
+        margin: 0 0 8px;
+        font-size: 15px;
+        font-weight: 600;
+      }
+      .info-card p {
+        margin: 0 0 10px;
+        color: var(--muted);
+      }
+      .info-card p:last-child {
+        margin-bottom: 0;
+      }
+      .info-card code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 12.5px;
+        padding: 1px 5px;
+        border-radius: 4px;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        color: var(--ink);
+      }
+      details {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 12px 16px;
+        margin-bottom: 16px;
+      }
+      summary {
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      details[open] summary {
+        margin-bottom: 10px;
+      }
+      footer {
+        margin-top: 24px;
+        padding-top: 16px;
+        border-top: 1px solid var(--line);
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 10px;
+        font-size: 13px;
+        color: var(--muted);
+      }
+      @media (prefers-reduced-motion: reduce) {
+        * {
+          transition: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <a class="brand" href="https://github.com/Anri-Lombard/Xift">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" aria-hidden="true">
+            <rect x="16" y="16" width="96" height="96" rx="22" fill="#1c1b19" />
+            <g stroke="#faf9f6" stroke-width="12" stroke-linecap="round" fill="none">
+              <path d="M87 41 L41 87" />
+              <path d="M41 41 L62 62" />
+            </g>
+            <circle cx="73" cy="73" r="6" fill="#faf9f6" />
+            <circle cx="83" cy="83" r="4.5" fill="#faf9f6" />
+            <circle cx="91" cy="91" r="3.5" fill="#e2a64f" />
+          </svg>
+          <div class="brand-text">
+            <h1>Xift</h1>
+            <p>Local-first X feed slop filter</p>
+          </div>
+        </a>
+        <nav class="nav-links" aria-label="Links">
+          <a class="pill" href="https://github.com/Anri-Lombard/Xift">GitHub</a>
+          <a class="pill primary" href="#extension">Get the extension</a>
+        </nav>
+      </header>
+
+      <p class="intro">
+        Paste any X post below or pick an example to see how <strong>Xift's shipped writing-pattern rules</strong> score it in real time. Everything runs locally on this page with zero network requests.
+      </p>
+
+      <div class="presets" role="group" aria-label="Example posts">
+        <span class="presets-label">Examples:</span>
+        <button type="button" class="preset-btn" data-preset="pitch">Money + engagement bait</button>
+        <button type="button" class="preset-btn" data-preset="broetry">Alarm + broetry</button>
+        <button type="button" class="preset-btn" data-preset="borderline">Borderline thread</button>
+        <button type="button" class="preset-btn" data-preset="plain">Long plain note</button>
+      </div>
+
+      <section class="editor-card" aria-label="Post input">
+        <label class="field-label" for="post-text">Post text</label>
+        <textarea id="post-text" spellcheck="false" placeholder="Paste any post text here..."></textarea>
+
+        <div class="controls-row">
+          <div class="strictness-group">
+            <span class="sub-label">How much to hide (extension setting)</span>
+            <div class="choices" id="strictness-choices">
+              <label><input type="radio" name="strictness" value="calm" />Less (70%)</label>
+              <label><input type="radio" name="strictness" value="balanced" checked />Normal (50%)</label>
+              <label><input type="radio" name="strictness" value="strict" />More (30%)</label>
+            </div>
+          </div>
+
+          <div class="meta-inputs">
+            <label class="num-field">
+              <span>Likes</span>
+              <input type="number" id="likes" min="0" step="1" value="0" />
+            </label>
+            <label class="num-field">
+              <span>Bookmarks</span>
+              <input type="number" id="bookmarks" min="0" step="1" value="0" />
+            </label>
+            <label class="ad-toggle">
+              <input type="checkbox" id="is-ad" />
+              Marked as Ad
+            </label>
+          </div>
+        </div>
+      </section>
+
+      <section class="result-card" aria-live="polite" aria-label="Score breakdown">
+        <div class="feed-preview" id="feed-preview">
+          <span class="dot" aria-hidden="true"></span>
+          <span class="feed-note" id="feed-note">Shown in feed</span>
+          <span class="verdict-badge" id="verdict-badge">Kept</span>
+        </div>
+
+        <div class="meter-header">
+          <div class="score-readout" id="score-pct">7.6%</div>
+          <div class="score-meta" id="score-meta">Threshold: 50% (Normal)</div>
+        </div>
+
+        <div class="meter-track" aria-hidden="true">
+          <div class="meter-fill" id="meter-fill" style="width: 7.6%"></div>
+          <div class="meter-cutoff" id="meter-cutoff" style="left: 50%"></div>
+        </div>
+
+        <table>
+          <thead>
+            <tr>
+              <th>Feature</th>
+              <th>Rule</th>
+              <th class="num">Weight</th>
+            </tr>
+          </thead>
+          <tbody id="breakdown-body"></tbody>
+        </table>
+
+        <div class="stats-strip" id="stats-strip"></div>
+      </section>
+
+      <section class="info-card" id="extension">
+        <h2>Demo scope vs. the Chrome extension</h2>
+        <p>
+          This page scores text patterns instantaneously using the exact rules, bias (<code>-2.5</code>), thresholds (<code>0.7 / 0.5 / 0.3</code>), and starting weights from <code>src/signals.js</code> and <code>src/model.js</code>, without downloading the 37 MB ONNX bundle.
+        </p>
+        <p>
+          The Chrome extension adds local <code>all-MiniLM-L6-v2</code> embeddings (seeded from 72 example posts in <code>tools/seeds.source.json</code>) plus online L2 logistic regression that updates author, pattern, and embedding weights from your <strong>Slop</strong>, <strong>Not slop</strong>, like, and bookmark clicks. Everything runs inside your browser under <code>connect-src 'self'</code>.
+        </p>
+        <p>
+          <strong>Install now:</strong> Chrome Web Store submission is pending review. You can load the extension locally from <a href="https://github.com/Anri-Lombard/Xift">github.com/Anri-Lombard/Xift</a> via <code>chrome://extensions</code> (Developer mode, Load unpacked).
+        </p>
+      </section>
+
+      <details>
+        <summary>All 13 shipped writing signals and starting weights</summary>
+        <table>
+          <thead>
+            <tr>
+              <th>Signal</th>
+              <th>Label in feed note</th>
+              <th class="num">Starting weight</th>
+            </tr>
+          </thead>
+          <tbody id="all-signals-body"></tbody>
+        </table>
+      </details>
+
+      <footer>
+        <span>MIT licensed. Independent project, not affiliated with X Corp.</span>
+        <span>
+          <a href="https://github.com/Anri-Lombard/Xift/blob/main/PRIVACY.md">Privacy policy</a>
+          &middot;
+          <a href="https://github.com/Anri-Lombard">More tools by @Anri-Lombard</a>
+        </span>
+      </footer>
+    </div>
+
+    <script>
+      // Copied directly from Xift's shipped src/signals.js and src/model.js.
+      const BIAS = -2.5;
+      const THRESHOLDS = { calm: 0.7, balanced: 0.5, strict: 0.3 };
+      const THRESHOLD_NAMES = { calm: 'Less', balanced: 'Normal', strict: 'More' };
+
+      const SIGNALS = {
+        bait: { weight: 3.5, label: 'asks for engagement' },
+        grift: { weight: 3, label: 'money or growth pitch' },
+        alarm: { weight: 2, label: 'alarm headline' },
+        hype: { weight: 2, label: 'hype phrasing' },
+        rage: { weight: 2, label: 'outrage phrasing' },
+        listicle: { weight: 1.5, label: 'listicle hook' },
+        thread: { weight: 1.5, label: 'thread hook' },
+        hashtags: { weight: 1.5, label: 'hashtag stuffing' },
+        shouting: { weight: 1.5, label: 'all caps' },
+        broetry: { weight: 1.2, label: 'one-line-per-sentence style' },
+        emoji: { weight: 1.2, label: 'emoji heavy' },
+        saved: { weight: -0.8, label: 'often bookmarked' },
+        substantive: { weight: -0.8, label: 'long and plain' },
+      };
+
+      const PATTERNS = {
+        bait: [
+          /\b(like|rt|retweet|repost|share)\b[^.!?\n]{0,25}\bif\b/i,
+          /\b(comment|reply)\b[^.!?\n]{0,20}\b(and i('|’)?ll|below|to get|for the)\b/i,
+          /\b(comment|reply)\s+["'“‘]?[A-Z]{2,}\b/,
+          /\b(drop|leave) (a|an|your)\b[^.!?\n]{0,20}\b(below|comments?)\b/i,
+          /\bfollow (me )?(for|to)\b/i,
+          /\b(bookmark|save) this\b/i,
+          /\b(who else|tag (a|someone)|agree\?|thoughts\?$|don('|’)t scroll|wait for it|you won('|’)t believe)\b/im,
+        ],
+        grift: [
+          /\$\s?\d[\d,.]*\s?k?\s*(\/|a |per )\s*(mo|month|day|week|year)\b/i,
+          /\b\d+k?\s*(mrr|arr)\b/i,
+          /\b(passive income|side hustle|make money|financial freedom|quit my (9|job)|dm me|link in (my )?bio|my (free )?(course|guide|newsletter)|free guide|airdrop|1000x|100x gem|to the moon)\b/i,
+        ],
+        alarm: [/^\s*(🚨|BREAKING\b|JUST IN\b|ALERT\b|URGENT\b|HUGE\b|WOW\b|HOLY\b)/],
+        hype: [
+          /\b(changes everything|game[- ]?changer|mind[- ]?blow|nobody('|’)?s? (is )?talking about|most people (don('|’)t|have no|won('|’)t)|you('|’)re (still )?\w+ing (it )?wrong|is (absolutely |literally )?insane|i('|’)m (speechless|shocked)|just (killed|destroyed|dropped)|rip \w+|is dead\b|it('|’)s over\b|we('|’)re so back|unreal|you need to see this|here('|’)s why|here('|’)s how|steal (this|my))\b/i,
+        ],
+        rage: [
+          /\b(disgusting|traitors?|wake up|they don('|’)t want you to know|exposed|slams?|destroys|owned|shameful|pathetic|sheep|woke)\b/i,
+        ],
+        listicle: [/^\s*\d+\s+(\w+\s+){0,3}(things|ways|tools|prompts|lessons|habits|tips|books|reasons|mistakes|sites|hacks)\b/i],
+        thread: [/🧵|\b(a thread|thread:)\s*$/im],
+      };
+
+      const PRESETS = {
+        pitch: {
+          text: "I made $47k/mo with one simple side hustle. Most people have no idea how fast this works. Comment PLAYBOOK and I'll DM you my free guide. Bookmark this before it's gone.",
+          likes: 320,
+          bookmarks: 18,
+          ad: false,
+        },
+        broetry: {
+          text: "BREAKING: This new workflow is literally insane 🚀🔥🤯💯\n\nMost people don't see it coming.\n\nOld tools are dead.\n\nYou're doing it wrong.\n\nHere's why everything shifts today.\n\n#AI #LLM #Tech",
+          likes: 140,
+          bookmarks: 12,
+          ad: false,
+        },
+        borderline: {
+          text: '7 tools that make debugging SQL queries faster.\n\nA thread 🧵',
+          likes: 45,
+          bookmarks: 9,
+          ad: false,
+        },
+        plain: {
+          text: 'We profiled our inference server after latency drifted from 32ms to 44ms overnight. The model forward pass stayed flat at 3.5ms. Most of the extra time came from idle connections timing out after 15 seconds and triggering a fresh handshake on every batch, plus serializing 24 float arrays as JSON on each request. Pooling connections and sending raw float bytes brought p95 back under 6ms.',
+          likes: 240,
+          bookmarks: 92,
+          ad: false,
+        },
+      };
+
+      function wordsOf(text) {
+        return text.replace(/https?:\/\/\S+/g, ' ').match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) || [];
+      }
+
+      function detectSignals(post) {
+        const { text } = post;
+        const found = new Set();
+        const details = {};
+        for (const [name, patterns] of Object.entries(PATTERNS)) {
+          for (const p of patterns) {
+            const match = text.match(p);
+            if (match) {
+              found.add(name);
+              details[name] = `matched "${match[0].trim()}"`;
+              break;
+            }
+          }
+        }
+
+        const words = wordsOf(text);
+        const emoji = text.match(/\p{Extended_Pictographic}/gu)?.length || 0;
+        const hashtags = text.match(/(^|\s)#\p{L}/gu)?.length || 0;
+        const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
+        const capsWords = words.filter((w) => w.length > 1 && w === w.toUpperCase() && /\p{L}/u.test(w)).length;
+
+        if (hashtags >= 3) {
+          found.add('hashtags');
+          details.hashtags = `${hashtags} hashtags (>= 3)`;
+        }
+        if (emoji >= 4 || (words.length && emoji / words.length > 0.15)) {
+          found.add('emoji');
+          details.emoji =
+            emoji >= 4
+              ? `${emoji} emoji (>= 4)`
+              : `${emoji} emoji in ${words.length} words (> 15%)`;
+        }
+        if (words.length >= 5 && capsWords / words.length > 0.5) {
+          found.add('shouting');
+          details.shouting = `${capsWords} of ${words.length} words all-caps (> 50%)`;
+        }
+        if (lines.length >= 5 && words.length / lines.length < 9) {
+          found.add('broetry');
+          details.broetry = `${lines.length} lines, ${(words.length / lines.length).toFixed(1)} words/line (< 9)`;
+        }
+        if (post.likes >= 100 && post.bookmarks / post.likes >= 0.25) {
+          found.add('saved');
+          details.saved = `${post.bookmarks} bookmarks / ${post.likes} likes (${Math.round((post.bookmarks / post.likes) * 100)}% >= 25%)`;
+        }
+        if (words.length >= 50 && emoji <= 1 && !found.has('broetry')) {
+          found.add('substantive');
+          details.substantive = `${words.length} words (>= 50), ${emoji} emoji, not broetry`;
+        }
+
+        return {
+          signals: [...found],
+          details,
+          stats: { words: words.length, lines: lines.length, emoji, hashtags, capsWords },
+        };
+      }
+
+      function scorePost(post) {
+        if (post.ad) {
+          return {
+            ad: true,
+            logit: Infinity,
+            score: 1,
+            signals: [],
+            details: {},
+            reasons: ['ad'],
+            stats: detectSignals(post).stats,
+          };
+        }
+        const detected = detectSignals(post);
+        let sum = BIAS;
+        const parts = [];
+        for (const name of detected.signals) {
+          const weight = SIGNALS[name].weight;
+          sum += weight;
+          if (weight > 0.1) parts.push([SIGNALS[name].label, weight]);
+        }
+        parts.sort((a, b) => b[1] - a[1]);
+        return {
+          ad: false,
+          logit: sum,
+          score: 1 / (1 + Math.exp(-sum)),
+          signals: detected.signals,
+          details: detected.details,
+          reasons: parts.slice(0, 3).map(([label]) => label),
+          stats: detected.stats,
+        };
+      }
+
+      function formatWeight(w) {
+        return `${w >= 0 ? '+' : ''}${w.toFixed(2)}`;
+      }
+
+      function clearChildren(el) {
+        while (el.firstChild) el.removeChild(el.firstChild);
+      }
+
+      function addRow(tbody, cols, rowClass = '') {
+        const tr = document.createElement('tr');
+        if (rowClass) tr.className = rowClass;
+        for (const col of cols) {
+          const td = document.createElement('td');
+          if (col.className) td.className = col.className;
+          td.textContent = col.text;
+          tr.appendChild(td);
+        }
+        tbody.appendChild(tr);
+      }
+
+      const postEl = document.getElementById('post-text');
+      const likesEl = document.getElementById('likes');
+      const bookmarksEl = document.getElementById('bookmarks');
+      const adEl = document.getElementById('is-ad');
+      const strictnessChoices = document.getElementById('strictness-choices');
+      const strictnessInputs = [...document.querySelectorAll('input[name="strictness"]')];
+      const presetButtons = [...document.querySelectorAll('.preset-btn')];
+
+      const feedPreview = document.getElementById('feed-preview');
+      const feedNote = document.getElementById('feed-note');
+      const verdictBadge = document.getElementById('verdict-badge');
+      const scorePct = document.getElementById('score-pct');
+      const scoreMeta = document.getElementById('score-meta');
+      const meterFill = document.getElementById('meter-fill');
+      const meterCutoff = document.getElementById('meter-cutoff');
+      const breakdownBody = document.getElementById('breakdown-body');
+      const statsStrip = document.getElementById('stats-strip');
+      const allSignalsBody = document.getElementById('all-signals-body');
+
+      for (const [key, def] of Object.entries(SIGNALS)) {
+        addRow(allSignalsBody, [
+          { text: key },
+          { text: def.label },
+          { text: formatWeight(def.weight), className: `num ${def.weight >= 0 ? 'pos' : 'neg'}` },
+        ]);
+      }
+
+      function currentStrictness() {
+        return strictnessInputs.find((input) => input.checked)?.value || 'balanced';
+      }
+
+      function updateThumb() {
+        const idx = strictnessInputs.findIndex((input) => input.checked);
+        strictnessChoices.style.setProperty('--at', String(Math.max(0, idx)));
+      }
+
+      function render() {
+        const strictness = currentStrictness();
+        const threshold = THRESHOLDS[strictness];
+        const post = {
+          text: postEl.value,
+          likes: Math.max(0, Number(likesEl.value) || 0),
+          bookmarks: Math.max(0, Number(bookmarksEl.value) || 0),
+          ad: adEl.checked,
+        };
+
+        const result = scorePost(post);
+        const hidden = result.score >= threshold;
+        const pct = result.score * 100;
+
+        feedPreview.classList.toggle('hidden-post', hidden);
+        feedPreview.classList.toggle('shown-post', !hidden);
+        if (hidden) {
+          const reasonText = result.reasons.join(', ') || 'your settings';
+          feedNote.textContent = `Sifted: ${reasonText}`;
+          verdictBadge.textContent = 'Hidden';
+        } else {
+          feedNote.textContent = 'Shown in feed (below hide threshold)';
+          verdictBadge.textContent = 'Kept';
+        }
+
+        scorePct.textContent = `${pct.toFixed(1)}%`;
+        scoreMeta.textContent = result.ad
+          ? 'Ads are always hidden'
+          : `Logit ${formatWeight(result.logit)} | Cutoff ${Math.round(threshold * 100)}% (${THRESHOLD_NAMES[strictness]})`;
+
+        meterFill.style.width = `${Math.max(1.5, Math.min(100, pct))}%`;
+        meterFill.classList.toggle('over', hidden);
+        meterCutoff.style.left = `${threshold * 100}%`;
+
+        clearChildren(breakdownBody);
+        if (result.ad) {
+          addRow(breakdownBody, [
+            { text: 'Marked as Ad' },
+            { text: 'Ads bypass the score and are always hidden' },
+            { text: '100%', className: 'num pos' },
+          ]);
+        } else {
+          addRow(breakdownBody, [
+            { text: 'Base bias' },
+            { text: 'Hiding requires evidence above 0', className: 'muted' },
+            { text: formatWeight(BIAS), className: 'num muted' },
+          ]);
+
+          const sortedSignals = [...result.signals].sort(
+            (a, b) => Math.abs(SIGNALS[b].weight) - Math.abs(SIGNALS[a].weight)
+          );
+          if (!sortedSignals.length) {
+            addRow(breakdownBody, [
+              { text: 'No writing patterns matched', className: 'muted' },
+              { text: 'In the Chrome extension, local MiniLM embeddings still score the post meaning', className: 'muted' },
+              { text: '+0.00', className: 'num muted' },
+            ]);
+          } else {
+            for (const name of sortedSignals) {
+              const def = SIGNALS[name];
+              addRow(breakdownBody, [
+                { text: `${def.label} (${name})` },
+                { text: result.details[name] || '', className: 'muted' },
+                { text: formatWeight(def.weight), className: `num ${def.weight >= 0 ? 'pos' : 'neg'}` },
+              ]);
+            }
+          }
+
+          addRow(
+            breakdownBody,
+            [
+              { text: 'Total score: sigmoid(logit)' },
+              { text: `1 / (1 + exp(-(${result.logit.toFixed(2)})))`, className: 'muted' },
+              { text: `${pct.toFixed(1)}%`, className: 'num' },
+            ],
+            'total-row'
+          );
+        }
+
+        const s = result.stats;
+        statsStrip.textContent = `Words: ${s.words}  |  Lines: ${s.lines}  |  Emoji: ${s.emoji}  |  Hashtags: ${s.hashtags}  |  All-caps words: ${s.capsWords}`;
+      }
+
+      function applyPreset(name) {
+        const preset = PRESETS[name];
+        if (!preset) return;
+        postEl.value = preset.text;
+        likesEl.value = String(preset.likes);
+        bookmarksEl.value = String(preset.bookmarks);
+        adEl.checked = preset.ad;
+        presetButtons.forEach((btn) => btn.setAttribute('aria-pressed', String(btn.dataset.preset === name)));
+        render();
+      }
+
+      presetButtons.forEach((btn) => btn.addEventListener('click', () => applyPreset(btn.dataset.preset)));
+      [postEl, likesEl, bookmarksEl, adEl].forEach((el) =>
+        el.addEventListener('input', () => {
+          presetButtons.forEach((btn) => btn.setAttribute('aria-pressed', 'false'));
+          render();
+        })
+      );
+      strictnessInputs.forEach((input) =>
+        input.addEventListener('change', () => {
+          updateThumb();
+          render();
+        })
+      );
+
+      updateThumb();
+      applyPreset('pitch');
+    </script>
+  </body>
+</html>
