@@ -1,0 +1,4 @@
+minishlab/potion-base-8M (per-row symmetric int8 embeddings and WordPiece vocab)
+Revision: bf8b056651a2c21b8d2565580b8569da283cab23
+MIT
+https://huggingface.co/minishlab/potion-base-8M

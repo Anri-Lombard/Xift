@@ -2,8 +2,17 @@ article[data-xift-hidden] {
   display: none !important;
 }
 
-li[data-xift-gone] {
+li[data-xift-gone],
+[data-testid="cellInnerDiv"][data-xift-gone] {
   display: none !important;
+}
+
+.xift-status {
+  position: fixed;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
 article:has(> .xift-mark) {

@@ -85,14 +85,16 @@
         outline-offset: 2px;
       }
       #today {
-        margin: 12px 0 16px;
+        margin: 12px 0 14px;
         font-variant-numeric: tabular-nums;
       }
-      fieldset {
+      fieldset,
+      details.rules {
         transition: opacity 160ms ease-out;
       }
-      body.off fieldset {
-        opacity: 0.5;
+      body.off fieldset,
+      body.off details.rules {
+        opacity: 0.75;
       }
       @media (prefers-reduced-motion: reduce) {
         * {
@@ -100,7 +102,7 @@
         }
       }
       fieldset {
-        margin: 0 0 14px;
+        margin: 0 0 12px;
         padding: 0;
         border: 0;
       }
@@ -159,16 +161,130 @@
       .hint {
         margin: 6px 0 0;
         color: var(--muted);
+        font-size: 12px;
       }
-      footer {
+      details.rules {
+        margin: 0 0 12px;
+        padding-top: 10px;
+        border-top: 1px solid var(--line);
+      }
+      details.rules summary {
         display: flex;
         justify-content: space-between;
         align-items: center;
-        padding-top: 12px;
-        border-top: 1px solid var(--line);
+        font-weight: 500;
+        cursor: pointer;
+        list-style: none;
+      }
+      details.rules summary::-webkit-details-marker {
+        display: none;
+      }
+      details.rules summary::after {
+        content: '+';
+        color: var(--muted);
+        font-weight: 400;
+      }
+      details.rules[open] summary::after {
+        content: '−';
+      }
+      .count {
+        margin-left: auto;
+        margin-right: 8px;
+        color: var(--muted);
+        font-size: 12px;
+        font-weight: 400;
+      }
+      .rule-field {
+        display: block;
+        margin-top: 8px;
+      }
+      .rule-field span {
+        display: block;
+        margin-bottom: 4px;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .rule-field textarea {
+        width: 100%;
+        min-height: 52px;
+        padding: 6px 8px;
+        border: 1px solid var(--line);
+        border-radius: 7px;
+        background: var(--surface);
+        color: var(--ink);
+        font: 12px/1.4 inherit;
+        resize: vertical;
+      }
+      .rule-field textarea:focus {
+        outline: 2px solid var(--amber);
+        outline-offset: 1px;
+        border-color: transparent;
+      }
+      .rule-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 8px;
+      }
+      .btn {
+        padding: 4px 10px;
+        border: 1px solid var(--line);
+        border-radius: 7px;
+        background: var(--chosen);
+        color: var(--ink);
+        font: 12px inherit;
+        font-weight: 500;
+        cursor: pointer;
+      }
+      .btn:hover {
+        border-color: var(--amber);
+      }
+      .muted-wrap {
+        margin-top: 8px;
+        font-size: 12px;
         color: var(--muted);
       }
-      #reset {
+      .muted-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        margin-top: 4px;
+      }
+      .chip {
+        padding: 2px 7px;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        background: none;
+        color: var(--ink);
+        font: 11px inherit;
+        cursor: pointer;
+      }
+      .chip:hover {
+        border-color: var(--amber);
+      }
+      .status {
+        font-size: 12px;
+        color: var(--muted);
+      }
+      footer {
+        padding-top: 10px;
+        border-top: 1px solid var(--line);
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .foot-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+      }
+      .foot-tools {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-top: 6px;
+      }
+      .link-btn {
         border: 0;
         padding: 0;
         background: none;
@@ -185,7 +301,11 @@
         <img src="icons/icon-48.png" width="24" height="24" alt="" />
         <h1>Xift</h1>
       </div>
-      <label class="switch"><span id="state">On</span><input type="checkbox" id="enabled" /><span class="track"></span></label>
+      <label class="switch">
+        <span id="state">On</span>
+        <input type="checkbox" id="enabled" aria-label="Filter X feed" />
+        <span class="track"></span>
+      </label>
     </header>
     <p id="today"></p>
 
@@ -207,10 +327,49 @@
       <p class="hint" id="remove-hint" hidden>You won't see what was hidden or be able to correct it.</p>
     </fieldset>
 
+    <fieldset>
+      <legend>Where to filter</legend>
+      <div class="choices">
+        <label><input type="radio" name="scope" value="home" />Home</label>
+        <label><input type="radio" name="scope" value="replies" />Home + Replies</label>
+      </div>
+    </fieldset>
+
+    <details class="rules" id="rules-box">
+      <summary>Taste rules <span class="count" id="rules-count"></span></summary>
+      <label class="rule-field">
+        <span>Always hide (phrases, @handle, domain:site.com)</span>
+        <textarea id="rules-hide" placeholder="crypto giveaways&#10;@spammer&#10;domain:tabloid.com"></textarea>
+      </label>
+      <label class="rule-field">
+        <span>Always keep (phrases, @handle, domain:site.com)</span>
+        <textarea id="rules-keep" placeholder="PyTorch and systems engineering&#10;domain:arxiv.org"></textarea>
+      </label>
+      <div class="rule-actions">
+        <button class="btn" id="save-rules" type="button">Save rules</button>
+        <span class="status" id="rules-status"></span>
+      </div>
+      <div class="muted-wrap" id="muted-wrap" hidden>
+        <div>Muted accounts (click to unmute)</div>
+        <div class="muted-chips" id="muted-chips"></div>
+      </div>
+    </details>
+
     <footer>
-      <span id="labels"></span>
-      <button id="reset" type="button">Forget training</button>
+      <div class="foot-row">
+        <span id="labels"></span>
+        <button id="reset" class="link-btn" type="button">Forget training</button>
+      </div>
+      <div class="foot-tools">
+        <button id="export-btn" class="link-btn" type="button">Export</button>
+        <button id="import-btn" class="link-btn" type="button">Import</button>
+        <input id="import-file" type="file" accept=".json,.xift.json" hidden />
+        <span class="status" id="io-status"></span>
+      </div>
     </footer>
+    <script src="src/signals.js"></script>
+    <script src="src/seeds.js"></script>
+    <script src="src/model.js"></script>
     <script src="popup.js"></script>
   </body>
 </html>

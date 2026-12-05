@@ -13,12 +13,14 @@ Xift.SIGNALS = {
   alarm: { weight: 2, label: 'alarm headline' },
   hype: { weight: 2, label: 'hype phrasing' },
   rage: { weight: 2, label: 'outrage phrasing' },
+  cliche: { weight: 1.8, label: 'slop cliche' },
   listicle: { weight: 1.5, label: 'listicle hook' },
   thread: { weight: 1.5, label: 'thread hook' },
   hashtags: { weight: 1.5, label: 'hashtag stuffing' },
   shouting: { weight: 1.5, label: 'all caps' },
   broetry: { weight: 1.2, label: 'one-line-per-sentence style' },
   emoji: { weight: 1.2, label: 'emoji heavy' },
+  broetry_short: { weight: 1, label: 'short-line cadence' },
   saved: { weight: -0.8, label: 'often bookmarked' },
   substantive: { weight: -0.8, label: 'long and plain' },
 };
@@ -45,6 +47,9 @@ const PATTERNS = {
   rage: [
     /\b(disgusting|traitors?|wake up|they don('|’)t want you to know|exposed|slams?|destroys|owned|shameful|pathetic|sheep|woke)\b/i,
   ],
+  cliche: [
+    /\b(read that again|let that sink in|that('|’)?s the tweet|simple as that|change my mind|unpopular opinion|hot take|not financial advice|stop scrolling|fight me in the replies)\b|^\s*pov:/im,
+  ],
   listicle: [/^\s*\d+\s+(\w+\s+){0,3}(things|ways|tools|prompts|lessons|habits|tips|books|reasons|mistakes|sites|hacks)\b/i],
   thread: [/🧵|\b(a thread|thread:)\s*$/im],
 };
@@ -53,25 +58,37 @@ function wordsOf(text) {
   return text.replace(/https?:\/\/\S+/g, ' ').match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) || [];
 }
 
+function segmentsOf(post) {
+  return [post.text, post.quotedText, post.cardTitle, post.altText].filter((s) => typeof s === 'string' && s.trim());
+}
+
+// Outer text comes first so the author's own words sit ahead of token truncation.
+Xift.scoringText = (post) => segmentsOf(post).join('\n');
+
 Xift.detectSignals = (post) => {
-  const { text } = post;
+  const outer = post.text || '';
+  const segments = segmentsOf(post);
   const found = new Set();
+
+  // Lexical rhetoric rules run per segment so start anchors match quotes and card titles too.
   for (const [name, patterns] of Object.entries(PATTERNS)) {
-    if (patterns.some((p) => p.test(text))) found.add(name);
+    if (segments.some((seg) => patterns.some((p) => p.test(seg)))) found.add(name);
   }
 
-  const words = wordsOf(text);
-  const emoji = text.match(/\p{Extended_Pictographic}/gu)?.length || 0;
-  const hashtags = text.match(/(^|\s)#\p{L}/gu)?.length || 0;
-  const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
-  const capsWords = words.filter((w) => w.length > 1 && w === w.toUpperCase() && /\p{L}/u.test(w)).length;
+  // Structural rules inspect outer post text only, so appended quotes or alt text can't fake cadence or length.
+  const words = wordsOf(outer);
+  const emoji = outer.match(/\p{Extended_Pictographic}/gu)?.length || 0;
+  const hashtags = outer.match(/(^|\s)#\p{L}/gu)?.length || 0;
+  const lines = outer.split('\n').map((l) => l.trim()).filter(Boolean);
+  // Scripts without letter case equal their own upper case.
+  const capsWords = words.filter((w) => w.length > 1 && w === w.toUpperCase() && w !== w.toLowerCase()).length;
 
   if (hashtags >= 3) found.add('hashtags');
   if (emoji >= 4 || (words.length && emoji / words.length > 0.15)) found.add('emoji');
   if (words.length >= 5 && capsWords / words.length > 0.5) found.add('shouting');
   if (lines.length >= 5 && words.length / lines.length < 9) found.add('broetry');
+  else if (lines.length >= 3 && lines.length <= 4 && words.length > 0 && words.length / lines.length < 10) found.add('broetry_short');
   if (post.likes >= 100 && post.bookmarks / post.likes >= 0.25) found.add('saved');
-  if (words.length >= 50 && emoji <= 1 && !found.has('broetry')) found.add('substantive');
+  if (words.length >= 50 && emoji <= 1 && !found.has('broetry') && !found.has('broetry_short')) found.add('substantive');
   return [...found];
 };
-

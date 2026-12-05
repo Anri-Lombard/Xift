@@ -6,7 +6,7 @@
     <title>Xift: Test any post</title>
     <meta
       name="description"
-      content="Test any post against Xift's shipped writing-pattern rules and logistic regression weights directly in your browser."
+      content="Test any post against Xift v0.4's shipped static embeddings, hashed n-grams, writing signals, and taste rules directly in your browser."
     />
     <style>
       :root {
@@ -122,13 +122,35 @@
         background: rgba(226, 166, 79, 0.32);
       }
       .intro {
-        margin: 22px 0 18px;
+        margin: 20px 0 12px;
         color: var(--muted);
         font-size: 14px;
       }
       .intro strong {
         color: var(--ink);
         font-weight: 600;
+      }
+      .engine-status {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        margin: 0 0 16px;
+        padding: 5px 11px;
+        border-radius: 999px;
+        border: 1px solid var(--line);
+        background: var(--card);
+        font-size: 12.5px;
+        color: var(--muted);
+      }
+      .engine-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--amber);
+        flex: none;
+      }
+      .engine-status.live .engine-dot {
+        background: var(--keep);
       }
       .presets {
         display: flex;
@@ -178,18 +200,26 @@
         font-weight: 500;
         margin-bottom: 8px;
       }
-      textarea {
+      textarea,
+      .text-input {
         width: 100%;
-        min-height: 122px;
-        resize: vertical;
-        padding: 11px 12px;
+        padding: 10px 12px;
         border: 1px solid var(--line);
         border-radius: 8px;
         background: var(--surface);
         color: var(--ink);
-        font: 15px/1.48 inherit;
+        font: 14.5px/1.48 inherit;
       }
-      textarea:focus {
+      textarea {
+        min-height: 112px;
+        resize: vertical;
+      }
+      textarea.compact {
+        min-height: 62px;
+        font-size: 13.5px;
+      }
+      textarea:focus,
+      .text-input:focus {
         outline: 2px solid var(--amber);
         outline-offset: 1px;
         border-color: transparent;
@@ -286,6 +316,39 @@
         font-size: 13px;
         color: var(--muted);
         cursor: pointer;
+      }
+      .sub-details {
+        margin-top: 14px;
+        padding-top: 12px;
+        border-top: 1px solid var(--line);
+      }
+      .sub-details summary {
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--muted);
+        cursor: pointer;
+      }
+      .sub-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 10px;
+        margin-top: 10px;
+      }
+      .field-col {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      .field-col span {
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .taste-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        margin-top: 10px;
       }
       .result-card {
         margin-bottom: 16px;
@@ -454,19 +517,19 @@
         border: 1px solid var(--line);
         color: var(--ink);
       }
-      details {
+      details.panel {
         background: var(--card);
         border: 1px solid var(--line);
         border-radius: 12px;
         padding: 12px 16px;
         margin-bottom: 16px;
       }
-      summary {
+      details.panel summary {
         font-size: 14px;
         font-weight: 600;
         cursor: pointer;
       }
-      details[open] summary {
+      details.panel[open] summary {
         margin-bottom: 10px;
       }
       footer {
@@ -503,7 +566,7 @@
           </svg>
           <div class="brand-text">
             <h1>Xift</h1>
-            <p>Local-first X feed slop filter</p>
+            <p>Local-first X feed slop filter (v0.4)</p>
           </div>
         </a>
         <nav class="nav-links" aria-label="Links">
@@ -513,13 +576,19 @@
       </header>
 
       <p class="intro">
-        Paste any X post below or pick an example to see how <strong>Xift's shipped writing-pattern rules</strong> score it in real time. Everything runs locally on this page with zero network requests.
+        Paste any X post below or pick an example to run <strong>Xift v0.4's exact scoring engine</strong> locally in your browser. Signals and hashed n-grams score at 0 ms, and the 7.3 MB static Potion-8M embedding table loads in the background for full extension parity.
       </p>
+
+      <div class="engine-status" id="engine-status">
+        <span class="engine-dot" aria-hidden="true"></span>
+        <span id="engine-status-text">Instant mode: 15 signals + Ng2k active (loading Potion-8M...)</span>
+      </div>
 
       <div class="presets" role="group" aria-label="Example posts">
         <span class="presets-label">Examples:</span>
         <button type="button" class="preset-btn" data-preset="pitch">Money + engagement bait</button>
         <button type="button" class="preset-btn" data-preset="broetry">Alarm + broetry</button>
+        <button type="button" class="preset-btn" data-preset="subtle">Subtle no-regex slop</button>
         <button type="button" class="preset-btn" data-preset="borderline">Borderline thread</button>
         <button type="button" class="preset-btn" data-preset="plain">Long plain note</button>
       </div>
@@ -553,6 +622,42 @@
             </label>
           </div>
         </div>
+
+        <details class="sub-details">
+          <summary>Optional post context (author, quoted text, link card)</summary>
+          <div class="sub-grid">
+            <label class="field-col">
+              <span>Author handle</span>
+              <input class="text-input" id="post-handle" type="text" placeholder="@example" />
+            </label>
+            <label class="field-col">
+              <span>Link card domain</span>
+              <input class="text-input" id="card-domain" type="text" placeholder="arxiv.org" />
+            </label>
+            <label class="field-col">
+              <span>Quoted post or card title</span>
+              <input class="text-input" id="quoted-text" type="text" placeholder="Optional quoted post text..." />
+            </label>
+          </div>
+        </details>
+
+        <details class="sub-details" id="taste-details">
+          <summary>Try Click-0 Taste rules (phrases, @handle, domain:site.com)</summary>
+          <div class="sub-grid">
+            <label class="field-col">
+              <span>Always hide (one per line)</span>
+              <textarea class="compact" id="taste-hide" placeholder="crypto giveaways and memecoins&#10;@spammer"></textarea>
+            </label>
+            <label class="field-col">
+              <span>Always keep (one per line)</span>
+              <textarea class="compact" id="taste-keep" placeholder="PyTorch kernels and systems engineering&#10;domain:arxiv.org"></textarea>
+            </label>
+          </div>
+          <div class="taste-bar">
+            <button type="button" class="preset-btn" id="taste-example-btn">Load example rules</button>
+            <button type="button" class="preset-btn" id="taste-clear-btn">Clear rules</button>
+          </div>
+        </details>
       </section>
 
       <section class="result-card" aria-live="polite" aria-label="Score breakdown">
@@ -576,7 +681,7 @@
           <thead>
             <tr>
               <th>Feature</th>
-              <th>Rule</th>
+              <th>Detail</th>
               <th class="num">Weight</th>
             </tr>
           </thead>
@@ -587,20 +692,20 @@
       </section>
 
       <section class="info-card" id="extension">
-        <h2>Demo scope vs. the Chrome extension</h2>
+        <h2>How Xift v0.4 works</h2>
         <p>
-          This page scores text patterns instantaneously using the exact rules, bias (<code>-2.5</code>), thresholds (<code>0.7 / 0.5 / 0.3</code>), and starting weights from <code>src/signals.js</code> and <code>src/model.js</code>, without downloading the 37 MB ONNX bundle.
+          Xift v0.4 replaces the old 37 MB ONNX/WASM runtime with <code>minishlab/potion-base-8M</code> (per-row int8, 256d, MIT) running in plain JavaScript alongside sparse signed hashed n-grams (<code>Ng2k</code>, 2,048d) and 15 writing signals. This page executes the exact same <code>src/embed.js</code>, <code>src/signals.js</code>, <code>src/seeds.js</code>, and <code>src/model.js</code> code that ships in the extension.
         </p>
         <p>
-          The Chrome extension adds local <code>all-MiniLM-L6-v2</code> embeddings (seeded from 72 example posts in <code>tools/seeds.source.json</code>) plus online L2 logistic regression that updates author, pattern, and embedding weights from your <strong>Slop</strong>, <strong>Not slop</strong>, like, and bookmark clicks. Everything runs inside your browser under <code>connect-src 'self'</code>.
+          Inside Chrome, the extension adds online learning from your <strong>Slop</strong>, <strong>Not slop</strong>, like, bookmark, and native X menu clicks, optional reply-thread filtering, author muting, and <code>.xift.json</code> export/import. It requests only the <code>storage</code> permission and runs offline under <code>connect-src 'self'</code>.
         </p>
         <p>
-          <strong>Install now:</strong> Chrome Web Store submission is pending review. You can load the extension locally from <a href="https://github.com/Anri-Lombard/Xift">github.com/Anri-Lombard/Xift</a> via <code>chrome://extensions</code> (Developer mode, Load unpacked).
+          <strong>Install now:</strong> Load the extension locally from <a href="https://github.com/Anri-Lombard/Xift">github.com/Anri-Lombard/Xift</a> via <code>chrome://extensions</code> (Developer mode, Load unpacked).
         </p>
       </section>
 
-      <details>
-        <summary>All 13 shipped writing signals and starting weights</summary>
+      <details class="panel">
+        <summary>All 15 shipped writing signals and starting weights</summary>
         <table>
           <thead>
             <tr>
@@ -624,52 +729,932 @@
     </div>
 
     <script>
-      // Copied directly from Xift's shipped src/signals.js and src/model.js.
-      const BIAS = -2.5;
-      const THRESHOLDS = { calm: 0.7, balanced: 0.5, strict: 0.3 };
+/* XIFT:ENGINE:START */
+// --- src/embed.js ---
+globalThis.Xift = globalThis.Xift || {};
+
+// Pure-JS static WordPiece embedder for per-row symmetric int8 potion.bin.
+// Runs directly in the MV3 service worker, browser demo and Node tests with zero WASM.
+(() => {
+  const MAGIC = 0x54464958; // 'XIFT' little-endian
+  const MAX_TOKENS = 128;
+
+  // Matches BERT's uncased tokenizer: lowercase, strip accents, split punctuation
+  // and CJK characters, then greedy longest-match WordPiece.
+  function basicTokens(text) {
+    const normalised = text
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/\p{Mn}/gu, '')
+      .replace(/[\p{Cc}\p{Cf}\p{Cs}\u{FFFD}]/gu, (c) => (/\s/.test(c) ? ' ' : ''))
+      .replace(/[\p{P}\x21-\x2F\x3A-\x40\x5B-\x60\x7B-\x7E一-鿿㐀-䶿豈-﫿\u{20000}-\u{2FA1F}]/gu, ' $& ');
+    return normalised.split(/\s+/).filter(Boolean);
+  }
+
+  function wordPiece(word, vocab, unkId) {
+    if (word.length > 100) return unkId !== undefined ? [unkId] : [];
+    const pieces = [];
+    let start = 0;
+    while (start < word.length) {
+      let end = word.length;
+      let id;
+      while (start < end) {
+        const piece = (start > 0 ? '##' : '') + word.slice(start, end);
+        id = vocab.get(piece);
+        if (id !== undefined) break;
+        end -= 1;
+      }
+      if (id === undefined) return unkId !== undefined ? [unkId] : [];
+      pieces.push(id);
+      start = end;
+    }
+    return pieces;
+  }
+
+  Xift.loadEmbedder = (input, vocabText) => {
+    const raw = ArrayBuffer.isView(input)
+      ? input.byteOffset % 4 === 0
+        ? { buffer: input.buffer, offset: input.byteOffset, length: input.byteLength }
+        : { buffer: input.buffer.slice(input.byteOffset, input.byteOffset + input.byteLength), offset: 0, length: input.byteLength }
+      : { buffer: input, offset: 0, length: input.byteLength };
+    if (raw.length < 16) throw new Error('Invalid potion.bin: truncated header');
+
+    const header = new DataView(raw.buffer, raw.offset, 16);
+    if (header.getUint32(0, true) !== MAGIC || header.getUint32(4, true) !== 1) {
+      throw new Error('Invalid potion.bin header');
+    }
+    const vocabSize = header.getUint32(8, true);
+    const dim = header.getUint32(12, true);
+    const scalesBytes = vocabSize * 4;
+    if (raw.length < 16 + scalesBytes + vocabSize * dim) {
+      throw new Error('Invalid potion.bin: truncated payload');
+    }
+
+    const scales = new Float32Array(raw.buffer, raw.offset + 16, vocabSize);
+    const qMat = new Int8Array(raw.buffer, raw.offset + 16 + scalesBytes, vocabSize * dim);
+    const vocab = new Map();
+    const lines = vocabText.split('\n');
+    for (let i = 0; i < lines.length; i++) {
+      const token = lines[i].replace(/\r$/, '');
+      if (token) vocab.set(token, i);
+    }
+    const unkId = vocab.get('[UNK]');
+
+    function embed(text) {
+      const vec = new Float32Array(dim);
+      if (!text) return vec;
+      const ids = [];
+      for (const word of basicTokens(String(text))) {
+        for (const id of wordPiece(word, vocab, unkId)) {
+          if (id < vocabSize) ids.push(id);
+          if (ids.length >= MAX_TOKENS) break;
+        }
+        if (ids.length >= MAX_TOKENS) break;
+      }
+      for (let k = 0; k < ids.length; k++) {
+        const id = ids[k];
+        const base = id * dim;
+        const sc = scales[id];
+        for (let d = 0; d < dim; d++) vec[d] += qMat[base + d] * sc;
+      }
+      let normSq = 0;
+      for (let d = 0; d < dim; d++) normSq += vec[d] * vec[d];
+      if (normSq > 0) {
+        const inv = 1 / Math.sqrt(normSq);
+        for (let d = 0; d < dim; d++) vec[d] *= inv;
+      }
+      return vec;
+    }
+
+    return { dim, vocabSize, embed };
+  };
+})();
+
+// --- src/signals.js ---
+globalThis.Xift = globalThis.Xift || {};
+
+// Starting weights only. Every signal is a model feature, so clicks can move
+// any of them, and a pattern one person hates can be neutral for another.
+// A lone moderate signal must stay below the hide threshold: "here's why" is
+// common in good posts, and only combines into a hide with other evidence.
+// Popularity and format stay out: a verified badge, a large reach or a short
+// caption on a video say nothing about quality, and they are common enough that
+// a few clicks on such posts would hide the whole group.
+Xift.SIGNALS = {
+  bait: { weight: 3.5, label: 'asks for engagement' },
+  grift: { weight: 3, label: 'money or growth pitch' },
+  alarm: { weight: 2, label: 'alarm headline' },
+  hype: { weight: 2, label: 'hype phrasing' },
+  rage: { weight: 2, label: 'outrage phrasing' },
+  cliche: { weight: 1.8, label: 'slop cliche' },
+  listicle: { weight: 1.5, label: 'listicle hook' },
+  thread: { weight: 1.5, label: 'thread hook' },
+  hashtags: { weight: 1.5, label: 'hashtag stuffing' },
+  shouting: { weight: 1.5, label: 'all caps' },
+  broetry: { weight: 1.2, label: 'one-line-per-sentence style' },
+  emoji: { weight: 1.2, label: 'emoji heavy' },
+  broetry_short: { weight: 1, label: 'short-line cadence' },
+  saved: { weight: -0.8, label: 'often bookmarked' },
+  substantive: { weight: -0.8, label: 'long and plain' },
+};
+
+const PATTERNS = {
+  bait: [
+    /\b(like|rt|retweet|repost|share)\b[^.!?\n]{0,25}\bif\b/i,
+    /\b(comment|reply)\b[^.!?\n]{0,20}\b(and i('|’)?ll|below|to get|for the)\b/i,
+    /\b(comment|reply)\s+["'“‘]?[A-Z]{2,}\b/,
+    /\b(drop|leave) (a|an|your)\b[^.!?\n]{0,20}\b(below|comments?)\b/i,
+    /\bfollow (me )?(for|to)\b/i,
+    /\b(bookmark|save) this\b/i,
+    /\b(who else|tag (a|someone)|agree\?|thoughts\?$|don('|’)t scroll|wait for it|you won('|’)t believe)\b/im,
+  ],
+  grift: [
+    /\$\s?\d[\d,.]*\s?k?\s*(\/|a |per )\s*(mo|month|day|week|year)\b/i,
+    /\b\d+k?\s*(mrr|arr)\b/i,
+    /\b(passive income|side hustle|make money|financial freedom|quit my (9|job)|dm me|link in (my )?bio|my (free )?(course|guide|newsletter)|free guide|airdrop|1000x|100x gem|to the moon)\b/i,
+  ],
+  alarm: [/^\s*(🚨|BREAKING\b|JUST IN\b|ALERT\b|URGENT\b|HUGE\b|WOW\b|HOLY\b)/],
+  hype: [
+    /\b(changes everything|game[- ]?changer|mind[- ]?blow|nobody('|’)?s? (is )?talking about|most people (don('|’)t|have no|won('|’)t)|you('|’)re (still )?\w+ing (it )?wrong|is (absolutely |literally )?insane|i('|’)m (speechless|shocked)|just (killed|destroyed|dropped)|rip \w+|is dead\b|it('|’)s over\b|we('|’)re so back|unreal|you need to see this|here('|’)s why|here('|’)s how|steal (this|my))\b/i,
+  ],
+  rage: [
+    /\b(disgusting|traitors?|wake up|they don('|’)t want you to know|exposed|slams?|destroys|owned|shameful|pathetic|sheep|woke)\b/i,
+  ],
+  cliche: [
+    /\b(read that again|let that sink in|that('|’)?s the tweet|simple as that|change my mind|unpopular opinion|hot take|not financial advice|stop scrolling|fight me in the replies)\b|^\s*pov:/im,
+  ],
+  listicle: [/^\s*\d+\s+(\w+\s+){0,3}(things|ways|tools|prompts|lessons|habits|tips|books|reasons|mistakes|sites|hacks)\b/i],
+  thread: [/🧵|\b(a thread|thread:)\s*$/im],
+};
+
+function wordsOf(text) {
+  return text.replace(/https?:\/\/\S+/g, ' ').match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) || [];
+}
+
+function segmentsOf(post) {
+  return [post.text, post.quotedText, post.cardTitle, post.altText].filter((s) => typeof s === 'string' && s.trim());
+}
+
+// Outer text comes first so the author's own words sit ahead of token truncation.
+Xift.scoringText = (post) => segmentsOf(post).join('\n');
+
+Xift.detectSignals = (post) => {
+  const outer = post.text || '';
+  const segments = segmentsOf(post);
+  const found = new Set();
+
+  // Lexical rhetoric rules run per segment so start anchors match quotes and card titles too.
+  for (const [name, patterns] of Object.entries(PATTERNS)) {
+    if (segments.some((seg) => patterns.some((p) => p.test(seg)))) found.add(name);
+  }
+
+  // Structural rules inspect outer post text only, so appended quotes or alt text can't fake cadence or length.
+  const words = wordsOf(outer);
+  const emoji = outer.match(/\p{Extended_Pictographic}/gu)?.length || 0;
+  const hashtags = outer.match(/(^|\s)#\p{L}/gu)?.length || 0;
+  const lines = outer.split('\n').map((l) => l.trim()).filter(Boolean);
+  // Scripts without letter case equal their own upper case.
+  const capsWords = words.filter((w) => w.length > 1 && w === w.toUpperCase() && w !== w.toLowerCase()).length;
+
+  if (hashtags >= 3) found.add('hashtags');
+  if (emoji >= 4 || (words.length && emoji / words.length > 0.15)) found.add('emoji');
+  if (words.length >= 5 && capsWords / words.length > 0.5) found.add('shouting');
+  if (lines.length >= 5 && words.length / lines.length < 9) found.add('broetry');
+  else if (lines.length >= 3 && lines.length <= 4 && words.length > 0 && words.length / lines.length < 10) found.add('broetry_short');
+  if (post.likes >= 100 && post.bookmarks / post.likes >= 0.25) found.add('saved');
+  if (words.length >= 50 && emoji <= 1 && !found.has('broetry') && !found.has('broetry_short')) found.add('substantive');
+  return [...found];
+};
+
+// --- src/seeds.js ---
+// Generated by tools/build_seeds.py from tools/seeds.source.json.
+globalThis.Xift = globalThis.Xift || {};
+Xift.SEEDS = [{"y":1,"v":"Dfu4/jPo3fz8HQLx3+/xDdoU/AP7EAT3CQP+HwEc9AHxKBYiAQ/8/gLvFwftFQfxExgD/Avo+R726RLs7/8xBf7+/gj9E/cGAxoADhD94vreCwPt9RL/7/PzI/wUAwsJ9wUK9O0AAeD6/vrlBxIL4v3+/RIRDRHu6vQFEfPo9OX1Cf8GEPPw/v/q4hfc+P4JAgb3Bvr9/QP5BSIGAQr36PwPFgb+EvLqBgkD7RAMBfH9+/L+9vb7BgcGAAb9BAbj9/v+/wPyFAbwHvP5/fD6/vUWBgXq//z8Bfr2FhEQ/P0AAQH3CwX7+AXwCvz+B/MIDv0R+vz3+OwCIgcGAvET7g==","g":"BQDoXQAY0gDo4wDo8QAYIwEYPAEYVQEYbAHoiQExvAEYwQEY+AHoFQIYIwIYMALoTQIYoQLoyQLo7gIYKAPoQQMYRAMYWgPonwPP9APo9QPPFwQYMQTPVwQYeQQYrQQYxQTPxwToMgXodQXomQUYpAXPswXovgXP0AUx1wXP5QUx6AUx9QUYSAYxWwbPhAboiQYYlwYx4AboAgfPFwfPMQfPQwcYlQfo2Afo"},{"y":1,"v":"xQrkBEES2Cr99e7wF9j06Rv52OoLBRXm3gTfCe/93QX8CgToAQoFExveAPgJDhbz+QkI4/8JGevsM+7kEAf3EgwcBf4HDBXq/hj09/rt+hX5+gH37/T/7Bfi++/u/AHn8f4ICwH2ERAF9eboFff74/bqBRAPBAPf7wUY8gb3/vwQFQoKBvXdCg75APYV+QEI+QzuC/7zD/zwBf4KCgP2AyQIGAwJ/voJAxAC9wcK/goI/BD+BP0I+wUD9u4CDO4MBQH8BQnzAwH6BQEI9vv4C+v99/wBDfsKDvf9E/gU8/4H9BMDBvYS9/P1B/wFBfj7CPkCAwQD+gP////5AOgC+Q==","g":"HADPTgDPggDnvQDnxwAx4wDnEgHnEwEZGgHnQQHnhAEZwQEZyAEZJgLnLALnQwLPWwLPggLPhwLnAwPnBwMxLAPnPQPnlwPn0wPn2wMZ4gMZ6APnAQTnJAQZJwQZVgQxfATnwwTPxQTPHQXnWAUZWwXnhQUZnwUxpgUZvQXn1wXPGAYZJwYxNQbnTQYZeQYZiQYZlAYx0gbnKwcZLgfnQwcZRwfPhwcZlAfP5wcZ9AcZ"},{"y":1,"v":"tPr/DvYg9vAREwTPB+r/ECTu6Q0M7vsS6hEVA+429B0W4wfuHfziE/3dAAz2+SgI6/8JHvHlBvHb/v8B9uDyCvHq+w0VFPEFDwn6DfsP8gn2CPno9wQJEwPjFA8BCe0ZAesF9gr98gb5DOrwDRAR+gUM/Pj9CfDv5gL6BA/wE+4R+RX/EAsA/+z98/wG9vwLCvf74wcACQEM4wn19/wD/gUADBb++OjyA/Ds6AgQDvrqEQ0PEfUA8wH1Ee8FCAYCCQIJ/f/z/hH2C+/2DwYAEg8T9QoOCfj6BP4D+RwKChj5CxD2Bf76CQ0J++oFFPkNBRUM7wH7EQoU8xD/DAv/6w==","g":"IgDsSgDZTADZTgDsbgAUpAAUrwDZxwAnEwHZUQEUnAHspgEnrQHZ0AEU6AHs8gHs9AHsHwLsJwIndgIUgAIUgwLshQIUjgIUvQLsvwLswgIUAgMUDQPsGwMnSAPsTwMUUgMnVgMUpgMUvwPZywPs6wMnBwQnPwQUWwQnpwQnrgQUtQTsxgTZ3ATs5gQU6ATs9gTsOgXZhQUUjQUUlwUUqgUUwQXZywXZCQYUDgYUIAbZOgYUQAYnQgYUSgYUawbsbAbZxQYUzgbs4QYUCQcUEAcnHQcnKwcUQAexWQcUrwfsvAfsvgcU5Qfs5wfs7gcU"},{"y":1,"v":"6/sC1Cg2BMg2De3sBAgd7yoO5/zp/Rv3BwwP7OwL3Av76/AUFufsA+LxE/kU5gsI/xH5F+sZ9gf07AkGEAsJBvQIEgT3EA8AEuTqA/QR7w0AB/335QEbAvrtEPAM6eX8DvMDF/MYCA387QET+PPn7hQfAhUE6/oC9g7pDAEOFv4P/ugA7QDjAQAF/woPBP3s9vfm//L8DPcY9/32DgD35A0KCRYBFffr7/T+BwAOCAH+DxEF+PgcEQX0+vr8BAUWCQf0/OUQA/z8/QMH+QIHC/ELBOj16P4MBvDzDfYI7vgA9/jo9AD5AQkMA/32/wAJ+goYBQb8EAP28wAF9/EQ9Q==","g":"CwDtEwDaJADtRgATUQAmbAAmegDthAAmoQDtwgDt1wAT+gATAgEmDAETHAETIwETNwHaQQHtZAETagHacAHthgEmlwHtpQETuwETHAITJQITcgITpAImrwLaxgLtyALtyQLtywITzAIT0QIT2QLt5wLa6gLa9wIm+AIm+gITBQMTCAMTOwMTPQMTQwPtVAPtZAMTbwPthwPtsQMmxAPtyAPa0wPt6AMTIwTtJgQTOgTtWQTtXgQT1ATt4ATtKAUTPQXtYgUmbAXtdAUTfQUTjQUTlgUTxQUT0AUT2AUmCAbtDAYTHAbaOQbtTQYmdAbtgwbahAYmiAYTjgbtlwYmmgbapQYTzAbt4Abt+gYmMgfaTAftlAftlwcTnQftswcTvQcm2Aft/wcm"},{"y":1,"v":"0Age/iImEtAIFePu+en74g7mDcb5KPf2EvQLGP4ODOQbAgX3B+/wDhERCg0OBhb8Cfj79//7+/Xs4/f7AQfs8RD4CAn7Ffz3EvL/8gUiCwX7FwAYBR7u6/3q++X3/PoMG/r9Hwb9B//c4PDn8P0g8AIQ9uUH8f7mBObj6gYB+evt7uAM/+z2/usNBfYO7+sCBP/z/vsGAP7p+O4SGREC+A79BAz5DAEA7ALqAwMb/vTzChUC//PtCQz27PoGBBQEEgURGA/9DPjpAPsAEgf++//8BgT8Bv8H9vYP/Qf9BesJ4v/5BwsU/Afz+gjvEAD7/ej69wUGEQr8DQTlAQIV/g==","g":"EQASMwASTQDuTgASiwDujAA3vgDuxwAS4wDu6gAS8AASLQHucAHumAElwQESxQHuBQLbLQISQgISUwISYALuaAISdQLb5AIS7gIS9wIlNAMlNQMlRAPucgMSfQPugQMShQO2ogMSugPu4gPb+wMS/gPbDQTbFwQSZwTudwTbhwTulwQSngQSsQQSwQTuxQTb3gTu6ATu8gQlAAXuBAXuPgXuRAUlRwXuSwXubwXucAUSeQUSfgXblwUl1wXbDAYSJQbuMAYSRgYlSwYlcgYSegbufgbuiQYSnQbuugYS2wbb3wbu5wYS+QbuDAclOQcSQwcScAfboQfbpgfbtwclwwcS0gfb6gfu6wcS9gfb"},{"y":1,"v":"3ALq3zvk9v0EBfH/0wjoCTAj6fb+Eyjp8zAEDe8QEwTyFfobFhHbEfjzBQH/5RUEIQD/8Cj1AQ/t3PgG9PsNEe0KF+X9D//8BvYWDd/vD/73CRwKDPQZ+f3xJBcYAwgM8gbpBv4BBwYJ9ej4BQMJ++T26fj//hXz+ff88RHe/PYC9f3+6u0U+vL6ARAH5vEYEuf+EAnq+v3q8AnwBu/9AxYV9wzs7AUB6vnuGBMK/Pr7+/kD7vgMAOn5CAIDBPwLFP8QAA4FGgf3C/j6D/H+9PwIBgMEBQz2Af77E//7DvT99QUH9vkF+wEOBwgGBwAG+wcH/Qb2APD/BA79BPQV+A==","g":"CADaEAATFQATMQDtNAATNQDtSwDtWADtWQDtaQDtgwDahgDtoADtpADttwDtywDt0gDt2gDa3QAT4wDtCAHaDwETEgETEwETFgHtZgHtfwHtiQHtpwHaqAETqQHttwHawQETxgHazgET4wHt+QEm/AEmGQLtUwITYgITqALtvwIm5wIT/wImFAMmLQMmSwMmYAPtbAPtrwPtvwPtwQMT6gMT7QPa/gMmNgTtOQTaSAQTvAQTxQTa5gQT7gQm+gTaBQXtGwXtRAUTTgUTYQXtZwUTawUTcwXtsAUTuAUmvgXtyQXtzAXaLAbtNAbtlQbtogbtwgbtzQYT7AbtAgfaQwcTUQftYAcTbwcTdAftkQfalwfaowcm4Aft6gft8wfa"},{"y":1,"v":"nf724g0g3PUEMtPo+fb5+wT7//0RIvft5hb6AQMI+BLw4BMLBeoCBwoBJgUDDQsJDQf+9f0RE+79ExEI/wIKF+7wChDmFRr/EgsGDvzuCfD+DOYF7AUW+AzaAgkU9+z7AfwGAP/9BQ3iDPLY//329PgB6+TtBv334/QEDg4LBf7yBQwADgEJCPYU//8V8gYf9voUBvsOAvsEAQnwB/cJ/h4M8+0K5vUKAd4DDAUF9/v68Rj39wXv+hwKC/wR/OwMBgoVCwPzFhTtGAv+/goC+vn79vkBDf0GCQf7+wQO++z2AQP7+e4L+wzvAv/6FgP8CwIH+wkG9QLhAAr5EQAd/w==","g":"CQAVIwApQQDXQwAVRQApTADrawAVdwAVvQDr4wDrEgHrKwEVTAHXWgHXWwHrbQHrzwHr3QEpHAIVYwLrmQLrwgIVwwIV0ALr8AIpBwMpGgMVKgMpOAMVSAPrVQPrZAMVawPrdgMVhgPrrwPruQMVugMVvgMVwQMV1wPr9wMVBwQVHQQVNgQVWATraAQVdwTXeAQVoATrogTrowQpxwTr0ATr1gQV9QTXLAXrUAUVWAUVawUVegUVngXXpgXXugXXuwUVzAUV1wXX2AUp3QXr9wXrGgbrJgbrRwbrYwYVdQYVeAbXiQYV8AbrEQfrQAfXQwcVggcVmQcVmgcVqgcVzgfr0QcV4gfr7Qcp+wcV"},{"y":1,"v":"lc8KBTEM3eYQMeEX7PDsAv8S+vP6FwjS7ffxEv3+BvcI3QD97hH99x4TAgbyNvMFCfcG9goICe3x4QoJ8Q3s/Pj5GBTo6/cC+f3/9PgXAwj7CQD77wL77hblLAQG8wAPBe8JEvL48AIGBd78AQYCBvsC7P8K/BHs6gPr7AMXBfYW8/4BABH+AAkE9QQK7PYJCPsEDfn1AvkA4QsCF/MB9A8JDObr8/4HCPUD+v4CAvX1CQb3Bv4GBAEE/v4J/PUmDPYDEA4KCgv5Agf29+r3BPIHBAEG/w0M/QAG+hL+9A73+/f69gn5BvoMB/j/A/gFCQL/E/oJAADu+wQEBgINBA==","g":"EAAVFQAVRQDXTADrUADrigDrjAAVoADXowDrtwDrIgEVIwEVJAEVTAHrfAEVjgEpjwEVqAHXsQHXKALrcALrcQLriALXjgLr6ALr/AIVFAMVOAMVSAPrYwPrZAMVeAMpjwPrmAMVqgPXrQPrwQMVBwQVLgQVNwQVXgTXiQQVlwQVoATrtATrtwTrwQTX0QQV1QQV8wQV/QTrGwXrJgXrLAXrTgXrYAXrcAXXvgUpzAWu3QUp9gXrEQYVNQYpPAYVdgYVfgbrngYVyAbrzQYVzwYV1gYV+gbrBQcVBgcpQAfXcgfrlQfr1Qcp3AcV3QfX4gfr+Afr+wfr"},{"y":1,"v":"uAAOIBsc+BwrEAf4/g8rHCXxAQUU9PnOEf77GQf8FPDq+A8JARL5E/MHIQIY+QoTBwHl/ffyDu7oJgMINPYpFQoHGvv+997u+egL4hDk/Pjj9wICB/3/ARLpFPz//hPzCBTuBfbx+wMFEuT4HgYW9eQDAPQK+frn8fb3CxLaDe8SEPzy++Mb5RcD+AcI/PIJ9AII9uv4AgPnBQDz9vAH/Qj2/REU+A8QEQgRAPX7DPn6/v0DBQf37AX48P79COn+/xQCAvX4Bfj6Cv4E9/ntAwMBA/j8+gQJC/4FAvUI/Qr+9AnuBvoB9vgL8gcADf0G+wkBBfADEAQBBQ4CEvIE7A==","g":"HQAWIgDqKAAWMQAWMwAWQwAWTADqggDqqgAsEgHqIwFCKwEWXAEsXgHqggEshAEWhgEWjgEWkAEsmAEWvAEWyAEW1gEsHQIWPgIWQAIWRwLUTQIWjgIWJgPqSQPUfgMssgPqwAPqBwQWDQTUNATqfATq2gQs3gTU/gQWBgXqIAUWOwUWYwUshAXUuAXqzQXq1wXU4AUWAgbUGAYWJwYsMwYWewbqiQYWzgbqDAcWQAe+QwcWcwcWfwfUiwfqnQfqrgfqzwfq"},{"y":1,"v":"rNU+ET0Y+fAHGwIMGA0H4Roy8PEIBvT+9e/p/d0NBAj9Bf8Y8BQPEwwBCBQIHRnnAwD7+Pv//w747fwU7wcBA/vtBf0CAQv/Bxj07vUECOQM7Pz/3fUO/w7pD+YPB+gEDuvyBQb4CgoC6PIS9wELAxb6BO8KIRQY4+/q6/gc/xUP/g/8APcICOMH7hb5AwUR8g/+FRP4AvkK+Pj9ARoOCv4K+fb0/v8O7vP06+4PCPoJDev7/BL8C/v8/f4I4QMeGe4LDwT8DAoFAAj5/+r+DP/8CwQAAxD+CPsIAwkF/O4KBAf7APoF+fz1/QH6C/kI/fj9/goJBPz/9QkN+gwD9Q==","g":"JgDsOgDsTADsXgApgwDslwAUoADsowDstgApyADs4wDsAQHsBQEUDwEUSAHscAEUfwHsjwEUkgEUngHsrQHXugHswQEU8QHXIAIUcQLsmALsogLXtQIUzwIp5QLsLwMUOQMUOgMUPgPXSAPsYgMUiwPsjAPsqQPswAPsygMU9QPsBwQUCwQUFQQUHATsLgTXOQTXQQTXlwQprQQUsgTXwgQpxQTXygQpzgTs0QQpJgUpywUU3AXsDQbsFgbsSwYUWAYpcgYUiAbslQbstQYUtgbX0gbs3gbX6wYp/wYUAQfsGQcUMgcUQAfXRgcUZwfsbAfXqAcUwAcU2AcU9gfs/gcU"},{"y":1,"v":"lMb8Hjvc2/clEAEY+AH27+367+3/GQLX4Q8EBe4C++74AwTy6w4OHwvU/foLFwAY8/4C7wsKDfrsBgYZ7vULFwQeKvjwC/YA+QEFDvv3CRXr+vsBBwEA3wfpJwf3Ae/1DgMIAwAFAv4A9un89PsEAvMBAQD3Cwz+6P4M+gX++v8XDAgDCQUO7gcL4vQd8gj/CgUAEvr6++r/+AzoDwAK/g8YB/n89wACCg8PAf0E/PgJCQ/8CAUb/vsKBfkNCf4c7wkD9wkCAgf8FQr5+v789ffx/gMD+BD8DPcC/fwE+//8CPgA+PP7+/z3FQYG+v8MCwX4Bgb8Cfr89v31Awka9w==","g":"OwAVQAApSgDXUADragAVdQDXmgAVoADr/QDrJAEVJgHraAHXbAEVcAHrlAHrlQHrpQEVzAHr3AHrJQIpaQLXcALrfwIVjwIVnwLr0ALrGAMVIAMVTQPrXAPrYwPrZAMVtAPXugMVyQPrJQTrSQQVUwQVWQTrjQQVlwQVoATr1QQV5QTrBwXrDgUpEAUVKAUVLAXCNwXXUAUVUQUVWwUVawUpoQUppQXrtAWtzAXXEQYVFgYVHAbXMQbrNQYVRwbrSgYVYwbXlgbXyAbr2AYV5AbrIwfXhwcVoAfXswfrzgfr4gfr"},{"y":1,"v":"mPINISLc9Nz96vkZ+N4Cx/wQ690LHRUE5PIHBvMCE93qFQb69vL7/QDy9gUm+hgKAPIR7v7r+RvoAOT/A+L7KhAcE+fzFgYN9fft7+zvBhEG6wP0/PPy7f4J+AXuB/oFCRHy/A3lCQ8JAOQG/QYH7PH6HhkHCBAB7AwE9+Pj+QT3BRX1Bf0C8AUB++kSAwESGQDzC+wA/Ar6DQwEDgkABgYL/AIB8fwBAQn9AewL8wEY+wcBDvj+/RIK+wH4EPQE/xYDD/sFBwAMAQAKBf/s7wIF8AX4/AcBCAADAQX/+QUGABr3+QgFAPcGBPgG+/n8DPAOAwMMDAD7APr/+vP+9g==","g":"HAAVMQDrNgDWQAAVeQAV1AAq2QAq4wDr/AAVAAEqHAHWLQEVXAEVZwEVnAEVqAEVvQEVwQEV0wEVMALrRAIVXgIqogIVtgIVtwLWuQLW/gLrIQMVLAPrOAPrZgMVwQPW0QMV0wPr+QMV+gPrDATWPgQVewTWjQQVlgTrngQVxQTW2gQV5gTW9wTr+gTr+wTrEQUqEwUVUgUVegUV0gUV1wXWAQbWOgY/QAbriQYVlgYqrwbr7QYV9gbrAgcVBgfrQwcqXgfWbwc/dQcVigfrugfr3gcV9Afr"},{"y":1,"v":"1/P6BiIi5fAKENUL7esFAP3+9fUNEf7y5gMREAUCHfwQ4gIKKvoE+g0BBP8HCwTw8PkF7vASE/L2BwUFDvsTAgER/gABA/UHH/b+5ekMCgz9+AP3/gD73wr3IO8C9fsBAP/0B/sF+hAR+ugG/twj/fH66esB7Qj43d35Awf3Dv0EAAnQAQro9Q3mB+j5A+0C4RgA/tLvBQnp+hbuDvb6GhkQEwAG+OESCf0K+gD1BhAK7gX0Hw0R+gv5BwH2B+0XAg0PGBr7DPn/Ax4U7vb3BfETBgAA6PwV9A3iFBAX7gsE+A0FB/b9+O/89e4aE+rwC/P6BAoLDxv/Bgb++PUW7g==","g":"CAAUIgDsPQAURAAURwAUSAAUTADsWQDsYwAocAAokADsxwAo2gAU4wDs5gAU+gAUIwEUQQHsRwEUWAEUfQHYhAEUngHYxQHsyAEUyQEU2QHsBQLsMALsMQLsWwLDhwLsnALYpwLYyQLs5AIU6gLs7gIU8QLs/ALsAwPsBAMoBgMoHwPsOwMUPQPsSwPs4gMUAAQUBwQUGQTsOQTYQATYTwQoVgQUfATsoATsowTstAQUTQUUdgXYlAXsqQXsuAUo0wUUGAYUJwYoeQYUjAbslwYozgbs2AYU4AbY6AYo6wYU8AYoBgfsQAfYUQfsYAcUdAfsewfYlAfY5wcU"},{"y":1,"v":"qObw8AQKFOQAO+r67+ohCPIHBw4fEhIOFgrzCvcP5fTu9uzzJvYPHQjl6Pz4CRYmCu8gBQ4PAPPBAhUKCPoHINj7BQv/8wj+Ffz9+vcBAfD1I+/o7OcLCBPUDfP6/goQD+sG9v/67gUW/uH6C/gA7ggEA/gC9+784fYAAAsM8+cIBQEKAQ/9BB/t5v33AfQP+gX+DPEBEQrw7RDm9/n27Q0MCf/++wEIAOr69Qz49Or+/QP5+Af+ABX/AQP5/gcM/gUOAAH+Av75Cwz87QEACfsCBQjxCQYC/PL5//YK5/gG9/n79+3/9fUEAwL4AAf0CxUA/vj+Awz+Bgf2//QZ/g==","g":"HQAVLwDrPADrTADrTgArWQDrmQDrnQDrAgHVLAEVOwEVWwHAagEVgAHrhQEVlAErtAErzAEr2QEVAALrEwIrGgLrUwIrjwIVnQLrswLVvwIryQLV1gIV/ALrAgMVSAPrdAPrggMrpQPruAMVuQMVwQMVBwQVTgTrWgTrjQQVngQroAQVuwTVAwUVTgUVcwXregUVhQUrqQXruAUr1wXVDAbrGgYVLwYVWQYVYQbVgwYViQYVlgbrmAbrogbrQAfVQwcrXgcrXwcVYAcVZwcVdAfrrgfrvAcV4AcV"},{"y":1,"v":"uxTp9+xH+fILGO31EwQJ7fT8ANn2ABP8A/H53uUO/uohGAj05fwS9yD18xcnBAUP7Qru9OUWBwvsGP7rDfYB9hX5AxPyG/f1/PHw+QYNHgPx+fsD6w4C8wL3/fjw/v4b9ALwBBP2DQzy+PYgCQkD/PMBC+4IEQb99vjsC/sDABIR//Xj5wX+8PUH6fUP/OsH/PoG++/s9vwA6wEI8Qr2HhIbAw0L8fDw+/L1zwby+AHsJAkBG/X7BA3m8wH1EBUQ7fkVDgkmCv/06f767AsJBvkACvcABwwB/vADBfQF9fX+7v7/FfEC/v/7/ukED/H+AA3/+vr/BBD58gQDCgkKCQ==","g":"BgDoFgAYGADoGwDoNgDRpAAYsAAYGAHoRwEYTgEvcAHovAEY+AEY/gHoRgIvgAIYgwIYmALovwIvzQIv9gIvfgPRfwMvhgPoBQQYPgQYRQQYVgQYaQQvkAQvmQTongQYygQvzgTo2gQY+gToCwXoEQXoFQXoSwXocwXofQXRgQXokgUYqgXRrQXo1wXRCQYYKAYYQgbRZAYYiQYYkQYvogbo6Qbo/QboQwcvjQforQfoxgfo5wcY6wfR"},{"y":1,"v":"k+L85QcEFfAq+AME4/v87Q0F+dr0DPzxDfYPCfXzD+b//AX8EgP0FugG8f4L8BYq9AsBAvDd5gv3++7wE+T8GgcKCMzm+gcDC/oJ/fv+4vcCEO8C//wO/wz3EgMJGfr69Qvq8Br0//0H8+Xz8w0LAPL5IBgL+wHs7RIFChnzCwX/8gH9FP716hD9BAQJ//gS/gTtBPnl9w4CCgj5/P0L8u8Q/xzqBwQL/PPvBAMTAwkLFwkNFQgJ/f32Efn1BvYZ+w7zCPTuEQ8DB/D3BfwABQfxAgj8DBAQHAEL+vUDCwL0/wTp7g0D/vgG5/HyDwP3/PsAC/YIDQP//fLxFR8G+Q==","g":"LgAVTADrYwDrcgDrhQAViAAplQDrmwAVoADrxwApJAEVNwEpVAEVhQHXiwHrjwHryQEp1QHrHwLrJwLrNwIpQwLXqALXtgIVEQMVIAMVMQPXNgPrPQPrWAMVmQPrrAMVtAPXxgMV6wMpBwQVHATrTQQVlgTrxgTr1QQV1wQV3ATrEAUVFQXXTgUVegXrhQUViQXrqQUpzAXX1wXX4gUV5wUV8gUpBgYpDQY+JAbXOgYVXwYpiQYVigYp7Abr/wbrKwcVQAeuQwcVfQfrkwcV5wcV"},{"y":1,"v":"x9QhJgY74ucwDwr7MhABFDAeBPPbHfPY9vDgCuni+wT35xDq/A0GFeYHDAoMHxUCAuDkCQQK+Pvn+v79BvrqCAEB/g/+9PsJ/x7qFv33Agn7BvUJ7P4J9u37AhPwHf8TCtwa//v5Df/08f0b7PcZC/X1A/sM/QnxC/39HOkNBPcTE//9Df8KKQIbBBH57yAUDAD/B/32FfkD9fsUCAP49/MC7+sL//79BQYH8AzzCQEQHfALEwD/BQL49gIECAUA/vgFAwX6BwH1Cf79+Pr6+AUO9f8FAQENDQULBQj5/xL/BP/rBQX1/gMD+Pv4+w4UBAXuCwH+AQD/DQAB/v37AA==","g":"EAAXNgDSPgAuWgAXfQDprADp3QDp4wDpCwEuKQHpQQHpoAEXpQEXqgHpvAEXwQEXxwHp2AEu2gHp3AEX8QEuCwIXagIXigLpkgIXMwPpPAMXSQPpUgPpfwMXygPpHQTSPQTpPgQXYwQXfQQXsQTpxQTSxwTp6ATp7QTp+gTpAAUXEAXpNQXpNgXShAUXlgUXsAXp5QUXAgYXBQbpCwbpJQbSLwbpMQbSNAYXOgYXRAbpVAYXXgbpZAYXZgbSbQYXfgYutgYX5gbpPwfSQwfSawcXiAfpiQfSjAcu"},{"y":1,"v":"r/8D2wQ1/xog+Oq2CwYhCwj1/P3/9Pv08wv/+AkU/BID/v8YFgwS8QroCP0P4wMGFgn8+OgH5NwICRQVBP37F+3t/AMBChMAIesO+/sFEPkL/goW8f/tESTiGAcOBvYS+wz/B//yFgr2/fDqGQMH7/j38ugS4Pf13fUW/gcDCP8XDfYEAQEFAAgE6OQI+BEH6vTqA/wPAA34CxgG7w4R6vsIDe0ADhIFEAPw7gsFF/32De71BgX9+hH6/gzzCPQP/RoQBPz2IA8ABvcA//j6FAEN+usOBgwF+/7kBA4QAfkF/Pv8E/77Buz38f0DAwoDAfQRAuv9AgcA+vb5BgQO9g==","g":"CQDrEAAVMgDrQwAVTADrUQAqawAVsAAVvQDrBAHWEgHrIwEVKwHrtwHrwwEVzAEVzQHrhgIqmQLrowLrtQLWyQLrygLr8AIqBwMqHgMVIwPrSAPrSgMVXAPWaAMVbgPrrAPWwQPWBwQVFATrWwRUmQTWNQXWRgUqUAXWVgUVWAUVaQXrlwUq0wUV1wXW3QXrAQbrMwYVdQYVhAYViAYVlwYq3AbW8wbW9AYq9wYVQAfWQwcVngfWwgfW5QfW"},{"y":1,"v":"ocgp6RwU9gf3F+EGDgEGEzAm4+obExzq9foRAe73EeQVCwLj7vQQFesNAwz8CxEN3dwBA+0JBfwT6Qvw+esI+vr3A9viCxQUHBDw7/8OD/XvBfAG8xzz6QUABAbwBPrrA/b1AAn5/vgHA/8QCgUOEAn6++oP9QsI+grr/PML+xwMCv4LEgHxGv8G+wAR/wIE+v34B/DcAPULBvLu+Rn7+grsCxTb/u338PDw9QcUDPjsDf4EEPr+8/j38/b/DgD0BxX1AP4N/Q4BAvcLBwD9AAYBAgELCgYFA/0O/gIF6/DwA/z7+Qz6/v8B+vn++fwLDfz2AQYQAQoAAfP7DfYF+A==","g":"DADsEAAoEQAUEgAUJAAoRQAUSgDYTADsYQDsmwAU5gAU6ADs8wAURQEUUgEoWwEoqwEUrwEUwAHs1gHs/wEUBQLsEgLscQLs0ALs4AIU/wLYHgPsPQMURwMUSAPETwMUggMolAMo1QMU5wPYBwTsCQQoHATsIAQUMAQoMgTsVwTsaQQ8igTsxATY/gQUFAUUFQXYOwXsPQUUTQUUUAUUqAXYxwUUDwbYLwYUOwbsSgYUVAYoXwZQowbYpAbYsgYoGQfsIgfsQAfYRwcUpgfsvAcUxgfs"},{"y":1,"v":"09MTLjgV/s/5NuMV+Pny+egG9Pj9EPcJAOnnA/b/Dwf97RMF/ewDART88wERHAIXFNYF8AX/CgPq/wED/BDyAfndHhX8+AwMHCP08PEUBP/tD/3+2QIF+Qv6Euf29v8a/vD5DvYF+QTq/+MD/QwK/Pj9/wgEAwrtCAgH6QAZDuT3DwP98wrm9gL96QwB6+sOAQsCIu31/QEe+w8THPPuBBUNGwjtAvsBFPD/6QwP8wIGHQDq/+8B/w8KCfwFAAAY/gAK8wYPEgTuC/gBCu4DFvoFARcB9fsSAvwQ9fz+/PkA9APx8gIRDfcT8wL7AwD3Cu4CDvwLDhPtAfz9/OgN+g==","g":"PwAUTADsTwAoVgAUoADspAAUsAAowwDs0QAU9QDsGQHsIwEUWAHsaQEUfAEUgwEUiQEUqAEUugHsxQHs8AEUGgLsHwLsRQIUUAIUWwLYaQIUuQLsxALsxQLYyQLs5wIU9gIoBwPsGAMULAPsLgMUSAPsXgPswAMUyAMU6APY6wMoBAQoBwQUIwQUNwQUSQTYVgQUWATYoAQUoQTYpgTsqwTYtwTsxgTs9QQU/QQUJAXsLgXYQgXsRwUUXAXYXwXYkgUUvgUoygUUzAXY9gUoOgYUXQYoeQYUlwYo1QbY1wYU2wbY7Abs9QYUBgcoFAcUIgcoMwfsQAfYaQcU0gcU5wcU+Afs+wfs"},{"y":1,"v":"0iMV/Bvx7ggVFNL95+oH7hrw8AMtFgPf4QYP7R0cArj19gkBFOLg1Pvc7+kkBQf/2P33JPACAOMO9d0SBAX7+usODff7BhvuDgId5f/9+gQFA+T8AQIDABXh/fwk+vQOAPLs9Q78/QYUAQffAuge7wT++OwR+QXo9vL/ChkX7QMG+fkF7RH8DwgFAvUK++jwAf0H/gYCCvv65BT9APMD9QUGAgEHFP3/9Qn9Awj5APz1CQP1Af/17BMWBP0A9wn3+ggW+/gJEAD3/vISAAvqBP0JBPP9BQ//CQYE//71FAH9AQAL9fP+/Pj29v3z/wIHAfv+/PgAEQT+/AAI/woG6w==","g":"AwArMwAWWAAWagArfADqfQDqiADqoADq5wAr8AAW/gArAAHVAQEWHQHqIAHqMQHqRAHVbQHqlgHqngErywEW5AEWHAIWMgLqRQLqTAIWVQIrWwIWqwIWvwIrywIW2gIWBAPqKgMrNwMWWQPqZAMWpwPqtQMWvgMW2wPq4gPqBgTVDATqDQTVGgQWRgQWiATVsQTqwwQW5gQr7AQrXQXqXgUWcwXqjgUrogXqzAXV2AUr6AUWAwYrPAbqVQYWogbqrAYWBgfVQAfqQwcWeAcWjwfqlwfqtgfqwwfV6wcW9wfq"},{"y":1,"v":"9hns6e3+0yIa7OEgvy4EGREW6xEoBQ3u5TMEABwQEAoO7AoLEOAA+ggF9hAHGigM9Pn15w8J9AnI/Oj4//ogCvgK9P0QB/kUIBIU8v7n7Q0IEwXiBf366Q3nE/YaBBb/BfL/9AcZ9/0W8/UH7AYQ7/4fAPT/+gTy6hThFwH7EfQN/ArlEvYGCv3wBA749uQFBQIF+AEJA/gT6hDqAvH+BwYLEwj6CvACCQURBAPv9AoAAfYEFgwB9wf8CP4A/AQTARkH/Qj7AQj0/PYSBg37BAD8EAQPBQr5+PT6B/8J+/T8CfYC9g8D/A788gP7BfMFAAAH+vn/FgH+9fcIB/sO9A==","g":"AADtCgAnLwDtMwAnOAATjgATnQATrQATvgDt4wDtIwEnQQETTQHtUAHtaQEnogHZrgETsQETwQETyQET3gEn5AHtZAInaAITaQITnwITqgITxAITyQLZ0ALt3QIT/gLtDQMTEgPtJAMnKAPtjwPZkwMT2gMTQgQnRgQTZAQnagTtfQQTvQTtxQTZyATZzgQT4ATtFwXtMQXZPQXZRgXtYwXtZQUTaAUTmQUTnQUTsAXt1wXZ8AXtBAYTFgYTGAbtJQbtWgYndQYTiQYTlgbZlwZNsgYnxQYnygYTzAbt2gYn4AbtDAcnHgcTQwcTdAcTiQfZlwftqAcT0gcn"},{"y":1,"v":"5P/3wS0NANn8MvX9/AMP3Ov42+UBFg8C8Owe5R/6DuAg4AYNIgoa/BUKABr6+P368gLCCv8nAP70Fu8N0wYA/fAjA/zn8QAGFPnhCgYE5/vwBvwDEeoN4BDaExAeCQX0Bu3z/wb+6Av0AhLsGvsY6O8aCe7/BAYB///v6Q8I/AQXBQj7Bg4JEgP4Bef39uz+Cv4B5Pv49gj78Q4AEPb2Bw0JCfsDC/X5AAT3+wcE9A71+QIS7AT7/hL68vcFAAMN6/4D//8B9Q74B/QN7/MD/QsSDPr5CP4B+gXvBAwFDPn//AL2+PvzAPny+gX3Cf33/fsAAPkFBfn/Agv9AO74/A==","g":"AgDsIQAoMwAUNAAUTADsUAAUUgDsfQDsgQAUjAAUoADspgAoswDs3QDsEgEUKgHYMgEoggHYwAHsyQHs4AHs+QEo+wEoKwLYMQLsNQLsOQLYUQLsWAIUigIUlwLsqgIU0ALY1gLs2gIUBAPsBQPsJgMUKwMUMQPsMwPsOQPYPQMUSAPsYwPsbAPskgPYtQMotwPsvQMU4gPsBwQUDQTYlQTsswQUvgQUVQXYZQUUawUUgQXYswXsugUUzAXFBAbsRwbsTQbYVQYUcgYUiQbsjwYomgYUrAYU4AbsAwcUKQfsNgfYQAfYfQfsjQcUlQfYmwcUqAcUwwfY0Qfs1QfY7QcU9wfs+Afs"},{"y":1,"v":"/NHl9g8UBdb+9OUP9w3z/A4NBPDeGPP3IxPo8d/nCekFEgMI9RbsEPMgCRfvDifR8+IY9vgJESMKDQUDDAEWORAT9PP3+QsIB/Ie/BwJGPb5BgcQCAn88gXi9vUKCAwEIgwCIOza//7jA9L6ARIG/f7xARz/Cg8B5Rf8+vjmD/McCf8GDPf3GekKBRcM6RAM3fL4/PT+/P8X//gQAfvt9P36BBD9Afz7+P3y9P0PBxsA/xL++/MHBBX1Eur2D/sCAwj79Qb99f0ABwUJAvkJ//INDvsJAAP++AcQCv4I9wIA9/AB/+8O+AcB9AnkEOoCCO4DCgMPAw4DBvH/8AoF/A==","g":"CwDqNgDUTgAWUgDqYgAWcAAWhAAsqwAWrAAWsAAWxwAs1QAs/AAWBAEWJQHULgEWYgHqnAEsuwEWvwHq3gHU6wEWDAIWPgLUaQIWcgIWxgLq0QLq3ALUGgMWgAMWnAMsqgPqrwPqsAPUtQMWuwMW+wMWPgQWlAQspATUrQQWwAQs2wTq3ATq5gRC6AQW+gTq+wTqPQXqSQXqawUspgXUwAUW7wXq8wUsZAYWrgYWtgbU+gYW+wYWKwcWSwcWigcWkAcWlwcWmgcWpgcWrQfqrgfqswcWvgfq/wcW"},{"y":1,"v":"0xTg8vUp6vwO7f3xCQ8P4CMGAf/QCPQL+xj1Ee//DOb1+/IOCOnwGgT29N4F8hHd9gsA6egHEAoHCxQSEgsEBf4OGAoIGwn8G/8A7AXv5ATw9//mIRsS5Q0N1Rf65/H5He8DEPUJDQkA7v/qDPf23eL38RsJBhv3Avrl8gcBEwL99fsQ6Q/7CPINGxQE6ez0CRPiCOgM9u3uBwTyExXsCggB+fwNG/sC/yDrBgYQ/v/+AxMFAuzz9vMO/vsEBgj/FhsQAvrs7QUF9Q8PA/T0A/L7/Qbz+AX48gD9Cgn+BP/36APnGPr1B/wDAwUD8vH2//38FBD4Af/67xMECg8S9w==","g":"HAAyMwAZTgAZUQAZvgDn2ADOKwHnOgEZRAEyTAEZUQEZXQEybQHndAEZMAIZaAIZdQLOogLOtQLOuAIZyQIZ6AIZRAPnSAPnwgMZ7QPOBwQZDQTOTwQyVgQyaAQZrwQZxwTn6wTnBwUZHwUyRQUZUAUy0wUZ5QUZ6wUZDQbnFgbnIgbnJQbnbAbnnwYywwYZ9wYyCwfnDAcyQAfOlQfnngfn"},{"y":1,"v":"vcsXKVb/AOYN4/wTA/QG9iECFOABCfzo6fkPE/AG/A396/j+BgoRBQfu6gwbCQED+gIN+wMGFAP6/d0MEtwL//kLKuoOHPnvFwb99QbyBRPs7wkA//j5A/zpIgQAABTyEwgC/PX3/woFFt8P4QQD+w8KHwkA+BDw9AIP+xgBBQwg9fD7Av0E9w4EDgEW/fry/wv6+fYT9gzj/hvtBQoGAgkRFPoDBfgI/Br3COMT9RUGE/30/QL/6u8DDecJB/EI8/7z8wD3E/7vCAD3/O/+7wX/AQgH+Q4B/gj8CPv6AvEA4vX0AgEICwD9CA8AB/UADQDm+hYHB/r6A//z/QIV+Q==","g":"AADmEAAaMwAaPADmUADmbwDmggDmiAAaIwEaegEayQHmzwEa6QHLTgIadwLLyQLmCAMaQAMaZAMaeAPmewPmiAMavgMazAPm7APL/QPmDQTLJATmLATLTgTLlwQaoATm3QQ15gQaEQU1GwXmLAXmXQXmeAXL5QUa6AUaEQYaHAY1NQY1OwY1cgYaegbmlwY1EAcaHAcabgcaoAcawgca4gfm"},{"y":1,"v":"wcIjBSUB7/0VEO4N9gsTAAoaFf/1A/D2AvfK9AsoGQMDBvjdG/bfE/cJEfwJE/buAfv9+fIP5Q3z7PoQ+w0Q5fTkCuETFwP0BgL43eYEDhHd8u8A6RD78PwDEu/z+gzsEOH8AgnwDAwGAxUQJO/s8+T88/7yEPsHDP3nBPL7FAv8AxX+EAoQBPgH/fn7AhENKwEA6fjy/w4R+vf6+QUDGQIQ//wB8Q4T/P4IBwj6JAgZEA4oBQTp4Pr+/AQAA/sI9hr7+QT9DgT1+fcRA/j//gT8AAQO/PoACwn6BvT6BvIB9g/w7/vu+vP9+Q8UBQcB+wAC+fYL7/sCBwQI+u0FAA==","g":"AADqBwAtNAAWPAAWTADqXgAWjAAWoADq5ADq5gAW5wAW/AAWEgEWIwEWTQHqbQHqcAEWsQHT+QEtHAIWNALqXgLqigLqyQLq1QLq+wLT/wIWCwMWGgMWQgPqSAPqZAMWbAPqgAMWggMWsQMtvgMWBwQWEwTTGwTqNAQtoQTqrgTqxQQW7QQWHgUWSQUtawUWpQXqpgXTuAUWywUWzAXT2AUtFwbqGgbTSAYtSwbTYwYtlwYtuQYWygYWAQfqGQcWIgcWQAfTQQctfQfqmgcWpgct6QcW8AcW"},{"y":1,"v":"tA/76CAU/swABeDj9SQg3xT0Dg31DwP06Prn9xAW/foRDODvIQsGFvL5IAUL7wcNEwr+6RATF+3jBAH59/UL7fgE+RMQ7gb6DQ3fCPoi9/jq9RXv5/0dHAvvBQYC8/wFHgQGIAX8Ef4H9/gbHhT1AgD8/w74BPEA4hrtAfXuEAsRCPUEBwH+6/vlAPcIBRQDIQT5FPsP/P4D5AT2Bgf/6RYGCPQH8ecW+vjz+QQT9e31BQ8A+e7+B/YBCNsLCBQY+w0DCdsD4ggABPcU8/v6Afn+Egz89/v0//j3FQoEAgMG9wn+AAb2Fv8D9AwM/wAG/wYC/Pj9BgLyA/YJBf0C+Q==","g":"FAAWLQAWMwAWUgAseQDqnQDUvwDU8AAWHAEWIQHqOAHqQgHqlwHqmQHqoAEWsgHqxQHqygEW4AEs5gHq9AHqJQIWUAIWYQLqmQLUvgIWwgIW5wLUBQPqEwMWVAPqiAMW0wPUDQTUfAQWiQQWlQQWpATqvQTqFwUsHgUWLAUWTQXqZgUWpwXUzAXq3QXq8AXqFgYWUAYsUwbqWAYWlgbUrgYsuAbU0gbU2wbU5wbU7gYWAgcsEgfqIwfULwcsTAfqaQfqbgfqbwfUngfqpgcW"},{"y":1,"v":"5xIDBAgO98fn/g8I7wwn9Qn7DAMcEg4K7ggADwAf/Ogf+vwVNPzsGAsI2gYLEPv14hnlAfX9BgH00wQGCNEU9OQIIuoDBwLwFAUQANgNAP0SDPQG5BgB+/oCAOrkBvIRKOkGIPwbABkG+//3ChUW+AoYFA/zKe33+Qr9+Qv99AH9APrt9fkcBP3z6g7s8R/v9BECA//+Bf3hBfsBCPwQAv0GCAEHC/sVAgP/AAbvAfH9Bg7/CPUE9xH2JPYCIg0NDw8L/fUfDwn3/P4B7wz4Bvjp4vnvEPn+AhD3FwIGBvn6BBP9Bfj/F/4I+/cBBAT3DPsTA/EACAkE+Qj09v/99w==","g":"EAAYOQAYPgDoTgDPZQAxmwAYoADopAAYsAAY0gAY7ADP8ADPBAEYOwEYjwEYwQHoxwEYzAEYBQLo0QLo5wIxCwMYYwPomQPorAPoBAToFQTPNwQYPwTokwQY0QToAQUxDgUxFQXPIwXoXQXojQUYwAXozAXP1gUx8gXoBwboDQYYKwboPwbPUQYYVQYYXwYxtQYY4QbP8gboKAcYLgcYRgfoRwfPTgcxigfomgfP"},{"y":1,"v":"uRDyyhP0Hu4GH/r87/sT8wb4HA0gJQ3e1xraI/gaCP0bC+IVKBUFCwnnG/cIIPsb8/D34fsf+hLuIxoB+P8v6+4HD+T9/gjqEQ4SDeb6Eg8BGgP++/QC6f/zJPrvBgsFBBgDEv4DCffu+t4FDBII4/Hy9B7++/gW9gL/+RH3/fkHEvoD/uv2AgL/4gcP+A/+EQT5C/0I9vHz+vcOEAL2+A34Af8J8wYGFAEI5wAM7/UB7Q4GBPzwBQsICvMGAg0K8AkM9vkGBwMLAgb/9P79BfwJDg799w/7AQECAfz9/gH8DQUE6/8BAQEE+/wHCPsEFAsKDAD8Bfz+8f8A7/kI/Q==","g":"EAATFgATHAATIQDtMQDtNgDZQQATTQATWADtWQDtbgATrwAT2QAn6AAT6QDt+wAnCwETJAETKQEnXgHtYgEnhQETmgETmwETogHtqAETqQHtqgHtugETygET3QHZAALtBgITKAInNgITcALtmQITvwInxgLt5wITEwMTFAMTHAPtLQMnXAPtgwMTkQPtrwPtuQMTygPt7QPZ7wMT8wPZ+QMTJQTtLwQnOAQnPgQTtATt0AQT+gTtMgUTPQXtTAXtVgXZcwXthgUnsAUTtAXZuAUn8QUnFgYTJQbtRgYneAbtlAYnogbtrgYTywbZzwYT5wbZ7gYnOgcTQwcnYAcTbwcTdAftdQcTkQfZlwcTuwfZzgft7wcT"},{"y":1,"v":"ufjn9UP8CADmBgXX+/0L3gEUBesKFwvp8SUGAOwABgQMEfT9HAvlKfn/CfYYJxYTAPvl/gLz9RnuChf7Bu8D//saCPbm5/71H+zp+fzmCBD5Aff/8gD65RX0Dgf//wn6/uUMDSXs/grp8e0C9+sP3OXwECDxFxj98AcT4vgICPgDFfsJB/sA7iD19wEbBhENCPbw/uwK/gr09v/6BP337BUOHQLy7QkGD/wD6wYFCQD3BfYd/f3s/Q0D9v/3/x4Q+OsLE/z//wgB9gL3/Pr/APQO9hj4Bf74+QoABv4D/w72Ahb9+/gQ/Pf4+AgDAwr/DvsF//fyBAkM/P3o+PT29Q==","g":"PADnTADnUgAZXgDOZAAy5gAZWwHneAEZnwEyvAEZwgHn4AHn6QHO7QHn7gEyCAIZEwLnQwLOTQLnggLOoQLnrgLntQLOvwLnzAIZBQMyDwMZPQPnSAPnawMZnwMyBwQySAQZTAQZTQQZiAQZ3AQZMwUZOAUZWQXnWwXn0wUZ1wXODAbnWQYyiQYZvgYZwAbO6gbO/wYZLgfnQAfOQwcZXwcZjQcZuQcZ"},{"y":1,"v":"h8gcGRn0ANLx/g4iKvYF1gU1/OcCEfD18PQRC/T2CgLqBRL/+AkNBRAF+f0BAPneDPT86fX5/w758gYFBvYBCBAiCgsQ9hf+/fTyCvX3Cwj+/gn87P36A/P2CvUA+AYK+e8KGf7i7hwP/9gV4fgOCf8LBRD29gsB+gzj7f8MAQMO+fz3CQgOCxr87RUD9fwhEwH4AuUBB/3tEwUP/QIJ/Q8E+vT99fcL+ez+CPD/Bgf5Ev76/PcHDAH88/4OBvgg/Qv7DQr9AQf3AwT9AQDyAPILBfX6FAXy/g8GAv768gH1+AHnCvsE//z+AP71+v3/Df35+QT/+gX4AALz/PgBAg==","g":"AADsEAAoFQAUNgDsTADsWQAUXgAUmQAoowDspQAUpwDsqgAoxgDY0gAU4wDs5ADsIwEUTQHsVAHsWwHsXgHsYgHsbAEUnQHYsgHYwQEUzgEU4QHs7wEU9wHs/gHsEQIUKALsLQLsLwLsOQLYYALsaQIUmALs5wIo6ALs8wLs/AIUCwMUDQPsHgPYKAPsOAMUSAPslgPYmQMUqgPYsQMoxgPs+wMUBwQoFwTYRQQoUAQUUwQUWATsXQTsngQUpQTsxQTY2wTsBgXsGwXsJQUoLQUUNwUUZwXYgAUosQXYywUUGwbsHgYUNgYorgYUyAbs1QbY9AYU+gbsBQcUPwfYQAfYfQfsjQcUlQfs3AcU"},{"y":1,"v":"0fkF9PsvyAAQ69zX+Qkd+DD2+QP7FB7Z4R3v/PsR9gkj4Rv6MP0CCAPgDRD6/Az8zhYSHAHx/ujdGPz/+u8H++8KEPcEAgwP/wUPIgj38CQJAfrk/QAFEhLkMQoQ/fENFgXz+Pz2C/bwBeP+HAH/8wH09f0U+gP97QgN/xTzGQv/7Af4Cvn1/Oj+FPAEAQQREgX2AfjzA//qEvgE9fgJB/b7CAsPAvYLHOr2Af7//gcWCAz5A/3u9gX7DfIHCwr2BQIACvkJDQ72AQQJ/gMGBfz/8/38+/X6Ef8EEhEC9QH8BwX6DAgJHP/8/wrvDPYO9wMQ6f/4BAj/Bg39AQn66Q==","g":"EwDqMwAWNQDUPgDqTgDqWwDqXgDqZQAsggAsowDqtQDqxwAs0gDq1AAW4wDqFAHUGQHqKgHUNgEsNwHqYgHqhQHUlAHUqgHqsQEWwQEW5AHq+AHq+gHqIgIWMALqMgLqPAIWWgIWfALUfgIWhgIWjgIWqgIWEwMWegMWfQMslwPqCwQsDQTUMQQWWATqdATqfAQWiQQWkQTqswTqxQTU0ATq3ATqRQXqhQUWoQUspgUWwQXULgYWQgYsUQYWjQYWlAYszwYWBgfqCQcWKwcWMgcWbAcsmAfqrwfq0gfq"},{"y":1,"v":"yvXu9g8i7+IPBd8L0RgN5xf+9hAOCfj29fUKC/IbFBwJFAMIEegCBOvx+gD4BxHxB+fhAw0EAyv7HPQID/H3HAYNLBEkFfMIH/4S5/X5AvTfBRD58PgXBvUA+Oj8+v8QDArtGRX/9Qnh+9n8KPEM7f0CBe32FBn5Cu/wAgHrCu7xBQkaAQX3CvkDAgEE5/QACQgMCPnkAtzn9QYI6froFAca+xEP/fkJA/QC9QUPDAXoBgICEusT4QQF+v//Ffj6+gQa+v8B8/UM+BAUAg0O6gESAgr+EfkP8P8LHvn3/O8E+wz7BfsP//YE/fv3BPoJ8Pz++Qr6De/2/P8SBAIY7A==","g":"AQA8EAAPHAAeNAAPSgDEjAAevgDi2QA8IwEeLwHicAHxcQHxqAEerAHxsQEeFAIPQQLETALiaAIehQI8jwIPkQIemQLiyQLE7gIewQMe2QPi+QMeagQPdwTxwAQezwQe5AQeEwUeGgXiKAUPVQUewAUP7QU87gUe+gXxJQbxLwYPSgYeeAbxlwY8DAc8QwceZwcPcgc8dQcefQfxvAcPvQfi3Afx+Qce"},{"y":1,"v":"sMkaAxMT8PHiJ+ANCwPy9eT9+OsABN/+9/AJF+kAJRLt+BAMGP4aBBsQ8xH4AhTt9PDlCQ0TBPj09wgH8QMvCvL/AhEF/QwBFfL76gALAPv/9O0V4hb/8v0IDwIC//nz/OUBJPP69froEO8D5w4eCQMA/QYP+wEB6PLs/xAUCAcMDAb+BfX3Bfv2BA0B/O8pAPoJGfIB+Pz+/BMD/wcC9QYGGAMED/7wC/QEAA70AAAIBvjzE/ntBCH2BfsQEvEA/AsHBRsBIP3rH+wS+/3u+t0HFxX/BAYCBv/7AQf6+O317PMBCe8FAPz66xn8Df30EwH99gv5+hD4DwT37e0V/w==","g":"DwAsEAAsHAAWPwDUTADqUQDUfgDUoADqowDqqQAWtwDq3wDq5gAWIwEWPAEWWwHqawHqqwHq4wHq8AEWBALUWwLUaALqgAIWyQLqzAIW5wIW8QIsSAPqSwPqVQPUZAMsgQMWBwQsGgTqNwQWSATUVgQWVwQWWATqgAQWnwTqtAQswQTq5gQWGwXqPAXqUgUsgAUszAXU0wUW9gUsDQbqXQYscgYWeQYslwYs7Abq9QYWBgcsIQcWQAfUQwcW5wcW+wfq"},{"y":1,"v":"3CLY1xcZ9d0U9tbJ8+wWD/7z+vwF9P8C8gQgIA0Q+Rz4AS8JAfgAFfoBHvIm4+oM/hb32/r69RffBvnr9gMXDPwJBd788Rj1CBj6BgXs/g3k4Qvt6/4IAQ0ACgUS/woQ9gYC8/jj+wkEEgL9FgcL7PXyCQMMDwPz6fX9AOn1+PsTGO3mGAns+wIM+woR9Aky+uD2HfsBBgYG8wkP9vDu/An+BgX8AdkGAwEFBAoT9hwCCgkA8RP4/hT49/T9Dv3+9AkNFgcE/QP1BOr6+vQACgAB+wf89g78AP7yCPkPARL88hDw/w0N7gME9vX6Du4H/voFAPT+Cvrz+gkGEfMN7g==","g":"DwAvMwAYQwAYTADoUQDRbgAvggDooADo/AAYCAHoIQHoIwEYgwHokAEvngHovAEYwQHRPgIYTALRgAIYwgIYyQLoSAPoSwPoXAPocwMYgQMYsAPRwAPo2wPoBwQYDQTRMgQYNAToRAQvRwTRVgQYowTo1AQY/gQYDgUvYwUvpgXRzQXo1wXRAgbREAboMAYYbQbocgYYiQYYlwYvpgborwbo0gboQAe5QwcYcwcYrgfo9Qfo"},{"y":0,"v":"0zXe4vz/C+j5HgwC5fbzEOr0FO3vGvwIBR8hDPIPCgAM7gLdDwIFC/kH9hP/7gMK1Qb49+QPFPoFHRP/BB4cDf/9DhbqBgwODd798gL/BQL4/foD9RQGERTh/fnj9+oQFvoCAvntDgDy7uP27AcN4Pr1G+rzIAv07fgXKQD6EhHt9+cAJv/0EAgTIOfy/vwV8fz3DeDx+/sM++39Exj8ABL8/wX2+/f+DOr7AxIXAgkN9gLuAAoHAQrz7fUH+A0dDQIPCvgCEez8AAkJ7v8OCAUM/P7++fwO/vz5Af/q5OMR9QYG9voS+BwI/RQB//D4+e8B9QgA9Aj2AgoOBAf7/A==","g":"BgDzEAANEwDzHwANPADzPgDlRwANUADzXQANZAAbZwANcADzmAAboADzqAAb1AAN4wDz5wAb6ADl9AAN/AANCQENGQHzIwEoKwHzNAHzQAHzRQHzUAHlUQENWwHzYgEbmgENngHlogENwQENxQHzxwEN5AHz+gEN/QEN/gHlDALzFgLlHAINMALlQwLlRwINWAINeQINfALlgwLzpgINrALzvAIbxgLzyQLY3AIN3wLz5wIN6gLz8QLzGgMNHQMNMQPzOwMNSwPzXwPzhgPlkAMblQPlnAPzowMbpQPzpgMNqgPzrQPlrwPztwPz2QPz2gMNBwQNOQTlPQTzRgQbTQQNUgTzaAQNdgTzgwTzmATloQQNrgQNugTzxQTl1QQN3QQbCQXzKwXlPAUbPQXzQwUbRQXzXQUbbwUNegUNgwUNkwXllgXzpgXlsAUNzAXl0wUN2AU16gXzDAbzGAYbHQblVgblWwYNXgYNZAYbegbziAYNlwZQnAYNngbzsQYbsgYNswbzygYNzQbz0gbz2AYN2wbl5AbL8wbz+AblBQfzBgfzDwcNPgfzRAcNXQcbXwcNdQcNeAflfgcNhgfllwcNmgcNvgfz0gfz0wfz7wfl"},{"y":0,"v":"KyoXJxjJ78vW8yP4BvHv+t3uBwwG/uArBOPkyxcaKP3/GAkH9BDy8PUPBiAQ9BT7Fg8GBA/yEAL56AX93RMPNu/jIPP5EwLv9hMJ7AEG/PoIDgYN4/v7AAfhEQUO8Pj6/O31BAAcEQbx8fwG/P359//+/P3+IRL1+gX8/QgEAAD4FQvpGPv/CfARDwED+uEIB/z0BwYE+/sCDwT7/g3/CxIK+hP2CQMVBQD+/fMPDgsN7/P2Dfzz/BD46vvxAfwEBv8IFAMQBvoPB/4M/fIKCfr/AgwE8hAE/fQF9gwGCPP9/gzu9AQQ+P4AB/j/9vv5/PkD+fQSBgv0AwwEAQz+/w==","g":"CgAhCwDwHQAQJgDwJwAhUgDwXQAQYgDwcwDwfgAhoQDwowDwpADw0ADw+gAQCQEQDQHwIwEhUQEQUgHwcQHwowHwqgHwrQG+twEQvAEQyQEh1gHf3AHw+AEQJgLwJwLwKwIhMALwNgLwOgLwPwLfRAIQWQLwZwLfiQLfkAIQlgIQyQLfJwMhMgPwPQPwTgPwZgMQfQPffwPfhAMQiQMhjAMQlQMQqgPw3gMh9QPw9gMhKQTwNwQQPQTwPgTwSwQhdATweQQQqwQhuwQQvwTw2gTw3gTf5gQQ6wQQ+gQQSwUhUgUQWgXwfwUQnwUQrAUQvQUhvgXf2QXfCQYQFgbwGgbwQAYQSwYQTgYQUgYQXwYhcgYQfwbwiAYQlwZCngYhpwYQqgbfxQYQ0gbwCAcQCwcQEQfwHQcQOwcQTwffXgffbwcQggcQhAcQjwcQkAffogchswcQvwcQzgcQ1AcQ"},{"y":0,"v":"0SXEDAHp1+e5BAwG8xYBI+zx4+vvDewB6ifyEPwIA/wGAfcQJ/IbEO8OExH2ExoM9OYD8/36/Arx6QoW/e8L/Aj+Av3+B/3tAfsTAe7/+/z+C978+A0Y8QgIFu8RFfP69OIOBgcGBg7u//Xw9RUEBvwD7u39DxsW7P75Hg34+gbwAxH8FBDy9uwMDQb+AfYVAvkH9+HrHOn77wABAAf7I/sT6gf48vUK+PIX/vkOEA8T/wn2Dwf/8yL9AQf6Cgn4Dxj4AfwRCgvu+/sN9fQJCgAA+/cD+f0b7QMDCAP0/f8J9Bz+Bv4M7+j7AfYDDhb6C/cP8gEW/A39+/b7+Pn6+Q==","g":"EAAVJgAVKADrMwAVPQAVSAAVkADrpgDryADr1wDV3ADV4wDr/AAVBQErEAHrLAEVQgHrWAEVWwEVdgEVfwHrxQHr0gHr3AEV5QHrMQLrRAIVigIVrALr5ALr6wLr7QLr8ALV/ALrGgMVHQMVJAMrMQPrWQPVYgPrlwPrrwPrsgMVtwPrvwPr0wPV8AMr+QPrAAQVBATrDQTVOQTVTgTrWATrXQTrYgQrZgTVhATroQQV2QQVKgXrXgXrZQXrdgXVewUVpgXV6gXrJgbrLgYVVgbrWgYrZAYVbgbrcwbrlQbVpwYV/gYVDwcVEwcVUQfrbgcVeAfVkQcVmgcVwwcV0Qcr"},{"y":0,"v":"2CEX6d/5IvbeEeLl3QYJJvcAIRf8Di72HAIR+vnPIwj68CPYFwgL5/7tOw3tB/MR6NwL5BUUDwgE3O4PF/sSDw7oD+Pa8foJ9fAU7+39+wnzCAn79x8FCP70BQoR7gjvCxD8AQcYEA3q/fXiEPoCAOwACP73BwT48PcDDd77/w/19w4NCvv/BAYDDPwI/gADBvQWBwH7B+wL9BEEEgUPBP0SDAQT+Ov6DfARAf0ICxIHBwAIAQfx9Qz3AQD1DP/8BgL3E+UICf0MAQcc7vADBwUBAf/4A/0J8vX7APcAA/4A+gcA+xMMAQoNBfMPAPj/B/4NA/cZAfz6/g0E+/sJ+w==","g":"EAASEwASKAASLAASewDufgASmwASpADusgDuzwAS4QDc4wDc6gDcAwESIwESMgHuOQHuVAHuaQESvgHuwQESxAHuxQHuyQHu3AHc/gHcDQIkGQLuLALuPQLcTwISdQISfwLuhgISigLupgISxALuyQLuzAISzQIk5wISCgMSGQMSLAMSMQPuSgMSZQPuZgMSagPcqwPctAPutwPuugPuwgPuxQPu0QPc2gMS4gPu4wPuBATuGgQSJwTuOATcWgTugAQkgwTuxQTcxwTuyQTcygTuEwXuFQXcGwUSHQXuTQUSUgUSYQXcygUkzQUS1gXu6QXcBgYkCwbuLAbuOgbuVQYSVgbuWwYSXwYkdwbulwYkngbczwYk2wbc7gbu8wbu+QbuDwcSIwckOQfuXAckXgfcdAfcfwckpgfurwfu0gcS1wcS2gfu4gfu"},{"y":0,"v":"yynYzQHpJtHz/NUB3Rgf7e7rDt31APnx8gMZGfH2BhwJ7wby8gUN/g7wGf0b0REGBxUH8QcCFffrAwUi6wgMDfQcCvHm7fwG/wjrBPsSDv4N5vkR6/MLJfPoGvgV+vQGDe3x/fUSHQzn/PYBCQYD8Ar0DPHvCOv+6f4HBSrlDfj59fbe+vIa/f4UB/0QCwga/Qb2AQUU/wsO+PbyDwgOBwsDBg0VAfns/f79EPIOAvoE6AAA/wPfBgcN+v7yDQAMAvj3FAQSAPP0DwL/AP0H8gUCBQf8+AAEFvr4CgEJBwEJ/gT7BAMHBwEO+Q8BBvsG4QoE9RAL+QL+/gEJAfsECA==","g":"AgDcIQDuIwDuOgDuVQDcXADuYwDckgASnQDuoAAkqAASvADuwgDc1ADu2QDu3QDu3gAS4wDu6gAS8AASHgESIgESIwESMQHuQQHuSAESWwEkXAESZgEkbQHuhgEknQESqgHctQEkvAHcvQEkwQESxQHuxwEk9AHu/QHuDgISHgISJAISUwISfgISgAIShgLuvgLuyQLuzAIS1QLu2ALc/ALuCQMSCwMSLwPcMgPuNgMkPQMSaAMSbwPucwMSowPusgPuvwPcDgQSGgQSJgQSPQTcRAQkZgTucATckQTuxQTc3gTu7gTu8ATcSwUSWAXcsQUSvAXu0QXc4gUS7AXuEgbuGQYSKAYSMwYSTwbuXwYkZwYSjAYkkQYSlwYkowbupwYS2wbc5AbcAgfcMgfuSgcSagfciQcSmAfupgcSrgcSugcS2Qfu7gcS+gcS"},{"y":0,"v":"9jb1KfAgC+DvCPcjB/4A5goK+vEO8j8EAw8WCPUn4SAWF/Dt9f8FCub98wr3ABP4EfUK/iL6/wfb9PALAdbuKfb2CQwRIQoGEAcL6uMOG/IDCAQg+vYJHvoJAu//6gIHBwUcC/7qGg35Hvj7ExMJ7/UL8Q/sGQn9/wL2C/MB/d4NAQn+B+QH8gbx4Azx+e0BAwsc/Pb7AfEI9QoO++78C/YQAgMK6wD48eML9vvv8fr18Qfu9O0J/vkW8AXqEfT87fEIARf//vnm8xb+A/L4BfoRA/v7Au0U9wjtAggABPoJ7Q/6CQIC+/8MAAH+B/35AwcG7wf+ARUH+fP5EgMM/Q==","g":"BQDwEAAQJgAQJwAQMAAQNgDfRAAQWQDwhwAQjQAQkgDfpADw5gAQ+ADfBwHwGAHwIwExLAEQQAEQRwEQUQEhWwHwaAEhbAHweQHwlwEQoAHwugEQywHw1gEQ8AEQGgLwGwIQKgLwMALwPgIhRgIhlQLfpgIQqwIQyQLf5wIQ9ALf9wIhBgMhEgMQGgPwIAMQPAMQTgPwTwMQcAMQewMQgAMQlQPwtgMQ1QPfBwQQDQTwEgQQFwQQGQTwKQTfPgQQWATwfgTwngTwoATwpgTwtwQhuQTfwwQh1gQQ6QQh+gTwHQXwPAUhQwUQRAXfTgUhYQXwbgXwfAUQgQXwiQXwnwUQpAUQ0AXw1QXf4wXf6QUQEAYQFAbwFQbwNwbwVAYhXwZCZwbfiAbwlwZCrAYQxQYQ6wYQ+QYQbQcQcQcQqwcxuwfwxgfw0gcQ6AcQ6gff+QcQ/Qfw"},{"y":0,"v":"PFUSBQUIBfDWAvcFBd/p8QYJCAUbBeYAHg/v8ujbEhcIA+78/QUBDw0V/eju+/npEwj+7w8IFibr7QASBdrk3/EJ+/oyCgLi+Q370woU/AUHAA0fBxbx8PwE9vXu7AIOAOrtEuEB3QTY7/4YDAwI+Ojr9wf0AgkA/A0QBQoHEu36BAf/FgcI+xIOCf8D9vMO/w37DwEZ/e0D+x72/RXxExsD+gz8DQf0/P4BB/IC9wcJ/w38APgN+g4N8wcNEv7+DfcP+AYICQf9/v79/OwD+Qj6/Qbu/gf7Aw8GAAXzDfwJCAzxD/0D+P4V8/n6CPr+BOwCAvcFAhD5+vzyCgYC/Q==","g":"EAAQEgAQKwDwMAAQRQAQUADwYwAgcADwcgDwgwAgjADwmwAgoADwpgDwsAAQvADw3AAg4wDw8wAgIwEgJgEQVAEgewHgiQHwjwHwvAEwwQEQxQHwzwEQ7wEQ8AHwHgIQQwLwUQLgaALwiAIQkALwkwIgrgIQuQLwyQLg/ALwCwMQVQMgogPwpgPgqgPwvwPwxgPwyAMgygPg2wPwBAQQQQTwVQQQWgQQkwTwoAQgpgTgxQTg7gTwFQW/FgUQJAXgTgXgUgUgawUQbgXgqQW/tgUQxQUQywUgzAXg5AXw6gXwCgbwDQYQRQbwXwYgZAYQlwZRsAbgygYQzwbg2AYQFwcQHQcgdQcQeQfghwcgkQcQoAcQpgcQuQcQ0gcQ"},{"y":0,"v":"7jvZyekO59Pd6OMJ6v379+/oBOopAxcCAP3+DuwH/BAU4w0J/PPg6+jm+RHv9gYO/BAPCPEICez87CYTARAcC+DiCwj2EgH4/Pf++APw7hry8fLn/AMbEvDnGfP+Bgf94f8A/+v5DAjhAfUSBQcMAA8g8+X9Fwnp7ukGG/73/QUG7uTwCvUF9PgbA+EG7QIV+/D4AvoU/Pz+9hsOChD3DgkCBwXzA+n/EAf08/UADv4CBP3+8+r3/A//AAD/DQz7BQYHHAj/CvT49gUd/Pf5DwT++gwK8Bz89Ab4/PsEEwD/5w70AhH/EPH6+/v9CQH1CfkC6/0GAwwJ+xPuBfwC+g==","g":"MwAkPgAkRQDuTQDuggDcswDc0wDu1gDu1wDc4wDu6QAk6gAS/wAkJAHufwHuwQES3gEk7gEk9gEk/AHuLQLuPwLcUwISVQLcZwLuegLciALumQIk0QIS4gIS6QIS8gIk9QLuBQPuBgMSEwMSIAMSTAPuXgPuZgMSfgPuqQMS5wPu8wMS+wMkDQS4GgQSGwTuIAQSNQQSOQTcRwQSaATuiATungQSoAQkvgQSxQTu9gTuGwXuLgXcNwUkUgUSXwUSZgXucQUScwXugQXuoQUkxgUS8AXuDQYSFQYkIAbcUQYSXwYkYwYSZAYSewbckAYk4wbu6QbcCQcSDQfuKQfuVAcSXgfccQfudAcSsAfc0gfu5gfu6QcS6gfu7Qfu9QcS"},{"y":0,"v":"sBvbCTEXBQT+Fu8CCg3w7fne++D3J+P89fQIGuwn+xwL7AkBCwUKE+/zJfEB+gsPB+7+1/oXAQoQAyYO8vYO8gAK9RDyFg3xBAUM9Pbu+gfr8uv+BAT79wro+vgO/PkFHfMcE/ICL/74BvMSAw3rBPUd/+r8IxoD6w7+Be8LBv/zAv/8DwMJ5w0J/PML/gb7/g/6/uwpD/UXDvIADQgCEB4ECvcL+Pj5AAMJAAkl/u77AAL6//kC/wH8/g4RD/cN/QoG7+8P/RD8BAUT9/ADBgb2/AYG9hME9er68/4U/AUR/g/76PcJAQELCwoSCgwB/w/49QrwAP749/r25g4R8g==","g":"AADuHQDdKQDuNAASPgDuSgDdTADuVADdYwDdZQAjcgDuoADupADuvgASzgDu0QAS2AAj4wDu6AAS6gASEgESIwESJgHuMQHdaAESdgESkAESkwHuqQHuwQES2QHd4gHu+QEjBgISRgLuSQLuUwIScwLdigIjogLdsgLuyQLu9wIjEwMSGgMjIwPuLwPdNgMSQQMSQwPdSAPuTAMSWgMSYgMSbAPujQMSrwPdxgMSBwQSDgTuEwTdFwQSOwTuYgQjbgTudwTdgwQjjATdngQSxQTd0AQ10gTd3wTu9gTuAAXuawUSdwUSpgXd2AXu7gUS8QUj/wXdDQYSLwbuOQbuSgYSUQYSXwYjlwYjmwbupAYStgbu9QYjFgfuQAfdQgfuRgcSUAcSfQfugQcSkAfumgcSpgfu0gfd4Afu"},{"y":0,"v":"+vnLDOoF6eYR/QML5/0GGfHD8vYDJ+Hq9SP/DvQX9dQb4Pb7BQD3+RjS9CT1EScMz/321w/uE+z15ykY9Or6EAIh/tLp7gP0Df0zBvz5CP7yDvj49Q4T9v32D+cIDfQP/PgSBgoV9QzxCwb5Cvfp9/X5+RgBCgf1FvwK/vry+QENAg/w+fYO7//3+AoG6QkD/vEUBwTv/fEOBwvxDQX35AIQCvj45e8HEP0JBgb3BPfwAAAD//UJBP/1//34+PcD7f0GBwgZBv74A/769gbp+vz17f0CAw0O/wn47xACDfPqEfUC9/n7BAn3Agb3BQQH9xAFAwTv/Ab48QUE/QD/Aw==","g":"EAAkEgASGwDcTADuUAAkngASowDuqwDusAASvgDu4wDu8ADc+gAk/AAS/wDuAAEkJAESUQESdQHukAEknQESrQHcswHuvgESwQESxAESyQHuzAES1wES2QEk8AHu9wES+gHuAALcMALuNALuaAIScALugwLuhgISjwISqgISsgLutwIkvwIk0ALu1QLu8QISFAMSHwPuSAPuTAMSTgMkYwPupQPu9gPuBATuBwQSCgQSLwQkYQQScgTcdgQSnwTuqwTuswTuxQTc0QTu3wQS7wTuJgXuKQUkPAXuUAXucwXuegXulwUStAXcuAXcwAUSxgXc9QXcCgbuEwbuJQbuogbu4wYSDAckGgcSKwfuLQfcMgcSOQfuQAe3QwcSRgfuSwfulAcSxwfczAcSzgfu0QcS3Afc6Afu"},{"y":0,"v":"1gflAAMk0/7vD+ob3Qb1G/vkJQMJBvDoBSXy8/Uy5u31+QEFGgDfEPLz/wL/Bf4HAQr75AwREw0JEfb7/v4O8v0EExXwAf7sARP99xoSChHeAfQKBRkICwr3B/8OBwHsFPr+CRjgBfr+/Abt/foZ8Bwd8/DrE/j+9ADwFvACBQHb8/T2DgP6Auz69fgI0d0H9xcBEwIE9vAF3PrwA/74FecZ9uoEAPsMEeYI7PsJ/gEF/xjp/A3s+gj9/wX+C+78FRsOBub5FvT2DhUD+en6AvkfDP8L/xDy+v4IEgHvDwb76gns+QML/AYPCvj0EwMUBgvyCgv1CwYR+BMHCg3+AA==","g":"AADdAwASEAASFwDdNQDdPAASTgASVQDuegDuewDdfQDdnwASrQDusAASvgDuvwDuwgAS0AAS6gASGwHuIwESQQHuSgESYAHuZAEScAHuggHupQES3gHuAAIjCwLuHAISLgLdMALuMgLuRAISaAISpwLdtQLuvgLuyQLu2QLu9wIS+QLuHAPuIAPdVAPuZAMSgQMjmwMSsgPuwQPuxAPu1AMj4QMj6APd9wPuHATdKwTdPQTuPgQSWQTuZQQjdgS6ngQSogQSwAQj2QTu4QQS/AQSCgXuEwUSIAUSKAUSSwUSTwUSWgXd2AUj3AUS+wUSHAbdIQbuJQbuMwYSTwbdXQbuZAYSZQYScgYSlwYjqAYSrgYStwbuvwYSwAbdywYSzgbuDAcjDgfuGAcSMgfdeAfurwcStAcjvQfu0gfL7gcS/QcS"},{"y":0,"v":"zBro9AXuCb3XFQMaCd/x//jRBf74LQL09xwT/vII7eIg6Af7IwT38vYKLQ4HFgIY+QYZA/vsDwXn8QD69OPfC+f2EAIDChMKDewaERAK8vwpB+gBEg8CAgf6BgX9AuLtAfUCBwL/Awzo/PD2Cw7tBwAG8gf6DQAV7v38EgIADQz2/BoPAwUGAeELEfUF7AwSFP4QDA3+/AARFu8E/f8H7xLv/fYW4wTy9tP8Bvr/6v0GDRvt8hIE7gQDDvMIC/f+EQkBC/wGEQDtAQAR/gUEFwj9/QcN8voSCgEO6P/4FPYJAA8P7w4CFfT58AAHDwUA8gII9/zu9/8EBAL6+v8IAA==","g":"TwDcVQDuWQDufADcgwDujAASowDurAASsADu2wDc4wDu7gDu8gDuDwHcEAHuEgESIwESQwESWwHuXwHuaQEScQHufwHurQHcrgHcsgHcwQES3wHu5QHuFQISJwLuMALcTgISTwLcUwISWAISaQIScwLciwLcyQLu1QLu8gIk9QLuGgMSKgMSVwMSXANHhgPchwPujAMSrwPuuwMSwwMkBwQSCAQSGgQSJgTuOQTcSgQkWATungTuoQQSxQTc2QQS6ATu9gTuBwXuFgUSNQUSUQUSVwUSZQXudAUSiQXLpgXcxgUS0QUk8QXuDQbuUQbuXwYkZAYSfQbcfgbulwYkrAYSwAbuzQbu9AbuBgfuFAfuKQcSVAfcfgcSkgdHmgcS0gcS"},{"y":0,"v":"wBL42gYCJvPkCBAR2jIB8fP+DfgN/Pz08/IO+tcZATT+DAn2CBDyFvABCQD99/359tf15PT+EBfh8Q368u0M6Qn41+/n4wjzHhv+CAEWBhb6IwUO5wsT8w0K9gsM/gvu+QP6Ef3p3gz1FO8A+u8LAPgh+PcWBAv29gUOCAT+HO7v//70GPIBBvfx/RL8Cv4I8hcCBQoSCQoK7f4R7xABBv0Q+xsV6/nuE9kJ8wYb7gP/GPzy8vsGAgoF9wbkEOzwDvYN/usG//LyCwEK8QTtEfnr8wb9Awr5+foCAAUF9wkGCfYKBA36Au4DCfcSBf8GB/0I9Qr+9wv5+ggN6/oMCA==","g":"AQAfBwDhCADxDgDhEAAPGADxLgAPOQAPUgAfVQDxjAAPlADxpADxpwDhsADx4wDxCwEfIwEuWAHxYQEPewHxnQEPrwEPsgHhvAEPwQEPxQHx6wHh7gEP/gHhHQIPIQLxMALxUwIPWAIPWgLhcALxdwIfgwIPkgLxwwIPyQLC0AIP5ALx7ALh/gLxMQPxOgPxPwMPQQMPRwMPSAMfUgPhUwMPWAMPXQPxZwMfaQPxhAMfhgPh2AMf2gMP7AMfLAQPLgQPXQTxxQTh0wQf1AQP3gQPAgUPAwUPIwXhNwUPRQUPUgXxXgXxdAXxmQXxuwUfwQUP6gXxEwbxGwYPKAYPOwbxSgYPXwYfcwbxlAYPlwZ7swbx2wbh6wbx8wbxBgfxDAfxHwfxIgcfKQcPYQfxZAcPdwfxmgfxnAfxvQcPxgfx7AcP"},{"y":0,"v":"JyMIIuMeEO67IOzo/uPWD+HxAAb7AwYJC/368QMNB+cD7hYQ4vsiEib7DfnuBiz9+w3+/hQc+g/66/AG7triGf/pDPQD7gPvCDQA9vkcCgTu+wsX+AL9AAb2DPwm+wMWJuz1GBUG8hELAdoMC/4O9hcaCvcIAQ0M//v1FO3+AgL58+Pp/vf9BQEECwf3DfUG8OX74/L7B+kN3AYK8g7qEAkS4gH+FgX6AvsA9QAL/gsKAvQDDvf3APcOBvz6+vD1AQUDB/UBBwwIBv8U+/j++AkHEPr39gbxAPn2DPYH//v0+Qv+9/v/AQ3/A/nwDf4C/f4O+gcOCvUH9vwMAQ76/A==","g":"EADsHQAUNAAUUQAUVgDYWADsXgAomQAoowDs2gDs2wAU6gAULQHYPAEUUAHsbAHscAHshQHsmgEUrAHsrQHYtwHsxQHYygEU0QEU6QHsEQLsFAIUPQLYTwLsfwLsggLsiALYrQLs1gIUDQPsJQPsPgMUUgPYfwMotgMU1wPs+APY+wMoHgTsIAQUPwTsSwQUTQQUUAQUaQQUawQoeQTsngQUpATYswQowAQo1ATs2gQo6wQUKAUUdAUUiAUUjAXsjwXsxAUU1QXs1gUU4gXsJwbsQAbsXwYoeAbsgwYUogYUsAbs4QYU6gbsCAcUCQfYDQfsKQfsQwcoXgcUZAcUZgfYcAcUnAfsuwfswQfs0gfY5Qfs8gcU"},{"y":0,"v":"4DD83eD6D6L7ERM25f/37QTyB+YCCu0DAgobIAwGBfP3Cv3n+gv28RERAAUFAwoO7fD2FPD8IPcJ8Cb57+sIGuPt5frlAAr6CgEWBAP9DPX/+AH0BQAEBwbR9hf9/gwGD/bwAg/+7QP4Bvz0+hYfAv74DRIHEfH0CQAGJgkIBgP6CyD9Cur0AQsUHv/+EAwKC/8O9v/u8gEB+QYBDAP59B3lDgr2Awz2DPj9DRMeAvsJCyMO7gPv9ggEAfUY8v8QBfkBBgH1/v75/Pj76fcEDAX5/ADyAhEEAvb18Qz0BfL4/BD19gYK8RP3AwT9GQAF9O0J+//+/RsKDR7z+w4N9w==","g":"AADvEAARGwARHwARJwARKwDfOQARdwARegDfoADfowDvsgDvvADvwgDvxgDv5ADv5gAR6gARFgHvHwERIwERJgEhLQHfQAHvQQHvRQHvVgHvVwERaQERdwERlAHvqgEhrQHfvAER4gER5wER+gERGgLvNALvUAIRZgLveQIRjwIhlQLvmgLvpgIRyQLf1QLv3AIR9QIhMAMROAMhSQMRXgMRZwMhawPfgQMRlQPvlwMR0wPv2QPv6AMR/QMhGQQRJATvOQTfPwTvYAQhYgQRYwQRmwTvngQRowTvsQQRuATvxATf1QQRIwXvMwURPQURUgXvWQXvXQUhZwURawUhbQXvbgXvcAUhegURrQXfsAURzAXf0QUh2AXv4gUR6gUREAYRFgYRHQbvYwYhdQbviQbfjQbvlwZDmwbvpgbvqAYRygYR6gYR9AYRBQfvFQcRGQcRGwffVgcRbgchfQfvnAfvnQfvugffvQcRwAcRwQfv0gfv3AcR5wff6QcR7gcR"},{"y":0,"v":"Gfu8+u7c5vgJMuP7/v639/HP/Qv3ERfk2DAnBCPxFgMO5RTvGwnbDxQUCSkYJ/IO7BEN7hImCgoU4gLu/SEV/AYD9ufx7BISAfoQ+wcU/vb9GfkHBggR7OwCJQYS/hkJFu8GCAoWAgUCA/X7AvwI8hn98PH2BAYMAvYI/P74/vn88vgFAv4H9QARAQUA9wIHAewH5vAJBPoL9hD89/kJ+/cBBvz/+/n+GPr86+kEBQ0ECAATAgwA/fkBAQX6/vsFCAMHEgbz+/T6/Q/98Qf59w769/77/Pr99wP7+An+A/sF9wEIBg8EBAAEAP/wBQMGAgH4AvoCDwD3Cu4BAgUCBg==","g":"UAAZXgAZowDnygDn2gDn6gAZ8AAZBAHNEAHnIQHnLQHNOgEZRwEZbAEzjwEZkQHnnQEzrQHNygEZ3AEZBgIZQQLnVQLNngIZ1gIZ3gIZ4wLnDQPnJQPnJgMZLwMZVAPn2gPn8wMzBAQzGgQZPwTnTQQZaQQZjAQZngQZoAQZxwTnLQUZYAXnmQUZ4gUZBAbNQAYzbQYzeAbNwQYZXgfnhwcZjgfNnwcZuwfnwQfn0gfn6QcZ/gcZ"},{"y":0,"v":"+ica6hHrNP3oDzQb5uboA8z/BfsQE/niDPoH4Nz0GO0D9SXYChH9Gvj88QIa69YbDRAA+fzkLggECgMl6wQP6AYe+9clCv4ACvT16fwG9xX03fweByAa2Qr57vUECgArBvoI+/X9/wX/8OD2GQD89uz8/A//DgMC7fwIDQbz+ff2HPMM/P8RCAn9BvsK+AoFBBEFEfj++fwC9APrDBALCQwO8f4O+//vBxMC/gEJAAsPAwv1CQQR8wQS7f4EBewA9v0EBAD3APsBAAUC+gjt6vgH+AIK/QgK9fz6/P8EBQP6Ag/49//+AQEO9vsM/v3+/Pz49Az9F/T4BP38//r3+A==","g":"bAATjAATtQDtvgDt0ADt4wDt5wDaEwETFAETIwEmVgHtYAEmbAETcAHtcQHtfgHtmAEmogETpQETzAHt2gHt4AEmEAITKwLtOAImOgImQwLtRAITaAITiQLalAITpgLasgImuALtxAImyQLaKQMTLAPaPQPtRAPtZgMTgAMTlAMTqwMmyAPtHAQTJAQTLgTtMQQmXATtfAQm5AQT5QTtBwXtHAUTHQXtKAUTKwXtOQXtUgUTmgUmzQUT7QUmHAbaHQbtJQbtNQbtTQYmUQYTVwbtXwYmZwbtfwbtiAYTlwZM4Abt5AYT5Qbt6wYTDAcmOQftWAcTXgfaYAcTcwcThAcThwcTpgfaugftvgcT9AcT+QcT"},{"y":0,"v":"9Tvs2QcTA+r5HfXyCf3qBPoBAOf+IAje+BgKBvME+xPn7B70Dg3eEgkL5xIIDhoF5OL0Df7+BBTg+fgD8e0HC9QA2en0Fw8EF+8I6fLp+xbt+vT03gsLCRH9DPgC/gX88+PwB/n9Hgfo//ns//P47QkGAf38ARX54P8THPr/AfYSHhMAEvMLAQoLAgAW7wsK//z+AfjwBBbx5xgDF+Dp/f4gGAzZ9gQBCAjg8voHBwL2GgcQBPcDACgG/PIHDvgO/hUcDRQIBQH59ub/9PT88gsV9wYRCgsABgQM6/0DCgHw8QPl/P0ADRT89fn1Agj2/vQH+f0KAQkE9/z9+PwO8g==","g":"EAARIwDvJgARKQAiNAARPADvUAARXQARZAAieQAiegDeoADvvwDv4wDv6gAREgERLwHvNAHvOQEiTAEiWwHvYgEiZwERfwHvhQHemgERwQERxQHvxgHezgEi+QEiFgIRPwLeSQLvUwIRjgLvxgLv0AIi9wJEGgMRHAPeLAPvMQMiSQMRSwPvYwPvbAPvbQMRcAMRhQPekgPvsgPvwwMR9AMR+APvBQTvBwQRDAQRFQTeNgTvOQTeQgQRXwTvYgQRdwTemwTvngQRrgQRwQTvxQTeygQi1QQR3ATv9wTeEAXvIAURKQXvPAUiPgXvVgXeawXvlQXvzAXe3QXvDAbvMwYRUQYRVAbvXwYikQYRpgbvpwYR2wbe8gbv+AYi/gYRBQfvBwcRKQcRRwcRUQfvWQfvYAcRagfvhQcRiQcRlwcRpgczwAcR0gfe"},{"y":0,"v":"E+fw7wYU9t7s9wX0BxjsEfMMAxgLEPoP6xrt+gf29AoYAQAk5ubt6fMMAPbnFPYX3woICiEMCCkI6ecKDALy6/n01OruD+YQFRn4/+vyBxAa/CYJAtoX4Bny9Q783/f4AAP4Cfgm9BH4AP3xAO/59APr6ggIEhz56O35EADw6ev2CO795P4l5Oz2/Q4E9gEMCxT28ezhBPoa6hsKHe7/Bf0S9BH6B//29v7l3wkXCwMQERYH8/Pz/+wJ+wj+BvEGAfgE8O4F+/4S9fkY+wUH/Qf2Avj8//n+/AIB/PoBBesK+QLy/wcN+wYGCvYNBPYJBvsO8vL+/fn9EgIE6/MRCQ==","g":"HgAlNAASOwASjQAlkAASnAAStQDu1gDu6gAS+ADu/gDuEQElEgESQgElTwHubAElcAHujQESlQHumQESpQES3AHu+QElGgISKAIlLgIlNALuhQLuigLulwLunwIlqQLuyQIl1QLu4QISHwPuKwMSTQPubAPuhgMlywPb0QMl0wPu3gPuFwTuOQTuagTufwTbngQSrgTusgQS8ATuKAUSawUScgUSdQXuhQUSmQUSnwUSrwUlyQXuzQXu2AXb5QXbHAbbJwbbOQbuUwbuVAYSXwZJbwbugQZJjgYSvAYSyQYS4wYS8gbuAQcSBQcSCAcSIwfbTQclcAcSkwfulgcSmQcSpgcl0Qfb0gfb6QcS"},{"y":0,"v":"HSTGweQKHfPgIuXvDwAkFgPoDAcIDdsN/isR5QkaDAMK6xzyDPkGGOftBfj49/f3IPsOG/IH8gAK7toN/fTs9QjmCQUQBf/55P4b2fcK8B/nFxcPB/kE4/0HDfMLHgf6/A3y/e31C/f8++j5Dg8b2wIZ6OoWAAsR9QTsFuMa+PgC9A32EfMVAPUG9Qn3A+cA8Pv47+EI+/YL7gIICAMCGBIN+gLw+PgQBvYMAPUMAgP6+/D7/PDy+Ar3Bv4JCwgADfUOCvvzEQYF9f0S7gQH/QUKDfMOAgD7+A0ACv77APoE8gf8AAYH//z9+vgFBfjw+gT/+QAEBPX/DQwADPr0BA==","g":"BgDsCgDsEAAUJwAUMgAoNAAUWAAoWgAUeQDswwDszwDs2QAo6gAU+ADsAAHsCQEULwEUNAEUOgEUSAHsZQHsbAHscAHsfAEUsgEU6AHY8wHsFAIUGgIUHgLsMQLsUwIUWAIUawIUcQIUgALYmgIorALsrQLsuAIUvQIowQIUxQIoywLs7QLs9gLsCwMUIgMUKwMUMQPsRgPsVAMUfQPYoQPstwPsxgPY5APs5gPsAwTsBATsFwQUNgTsQwTYWgTYYATsagTYfQTskAQUngQUtQTswAQoxwQU4gTs5gTsAwUUKAUUSAUUSgUUTQUUagXsdgUUnAXsrwUU6gXsCAbsDwbsSwYUXwbseAbslgbslwYUmgYU+AYoDwc8NQfYOwcUVAcUsAfY0gfY5wfs9wfs"},{"y":0,"v":"2hbI/P7g1vrwHesJ+A3gGQHn4x0LCRTc9wffC+sfA/sJ/wsD/wPuFfYC7AH1BhMH/QT7/QP+CBTqERIE9P0GGO34HeT1FgYCFPL/++3a8w3y7frvAvAH+xb0IQD8BgEDEPkAAxgMCwm88OPwAQrh7en5C/QDCAcNAuERFfbyAA4LCBYLAvUjCAwfCAMP3gMJEfwYAeju7vny7wIBBN7nJxsC7R/z8+z+CAn9BBAM/gwJ+AQFCu0C/gz7A/kP9+4BBwQVDwX7AQnt/AX4B/3yBAT4CgYIBAsCBQ0M/An3DAHt+/b4Avr+BA/wCPr8AAb89gQBBAUL+Qb1+g4E/xIC+A==","g":"NAAWPADqTADqUAAWZAAseQAshgDqvQDq4gAs4wDq6gAWEgEWOgEWTQEsVAHqWwHqaQEWhwHqlgHqwQEWzQHq3AEW+QEsBAIWGQLqJwLqRwLUSQLqTwLqiQLq0ALq9wIsSAPqbAPqhQPUtAMWBwQsGgQsTgQsngQWsQTqswQsvAQWwQTqxQTUzQQW0ATq7AQW7wTqCgUWFAXqPgXqUAUWawUWjgXqrQXqsgUsuAXqDAbqRwbqTAbUVAbqVgYWZgbqcAbUnAbU3gbq7Abq+gbqGgfqQAfUbAfUiAcszgfq"},{"y":0,"v":"DAHMzP73Cc3MP/cH7encEfrz/Af35w0G7fwZEhEBFPAZGAoADOj9HAIFJRnt5AD199QS+xH7FRMQ1/YXFQ4V9P0F/N4WBf79+gQFDQkG+SEF7Nfv4/cUFOgJ+fHyEv4I9Pj4HxAGDeoA9QLz+wsE9/oP/eb6AQEC1+L8EvMM9w7y7BXjAA369Oz7BhIM8hUZAuEE//EIDvcD+v3y++fzCQ32Cf796O0W//8KAQECAhEM/fj+AQT3AgQNBhH86wIA/g/5DAIEAQb6AAYXAgX2+v0LCf8MCwD28Qj3CwT5AwQEAAz8+AELCP75BgME/fz8AAEDA/ESAAD/AAABAfwBBg==","g":"CAA3UQAcawAcmwAczgDk3gAcVAHkXgHkaQEcjQEcoQE3twEcugEcvgHkwAHk9AHkwAI3MQPkdgPkigPktwPkugPkwQPk8QPkFATkGgQcOATJPgQcWgTkngTkpQTktATk3gQcFQXJKAUcNQUcqwU3wQXk5gUcCwbkVQbkXwY3dwbkzwY3DwccKQcchQfklQc3mQc3nQfJsAfk0gcc"},{"y":0,"v":"o+fzJhzz+QIJEhQF993OCufj9eb1GfTx0xD1FeoT+REX8gflCQLs7AgLBQkGFvnx/P3s9wUMFfvs5QsB+uAN6ej9EOkHDBES8QDyD9kJ/wTy5+8EJBoI7v/f6AkO/gn6EfEABR3r9/LyDBIN/e72DOUY+/j1D/j7+wwJ4/v9/AEMDhPx5gAB+Q0E4AYKBvDy9hcM/voKBhED/QQCDfH6+AsFCwoF5AkG++798gIF//AQDQ38AvoWBhX+9RLwDggYFAQEDP4KC+75/AEN6fEACPXy9/v4//wJAA79AQ8KAwDtCAb0+/b6A+r88/IAAgT3/QcE+An6AwcI8/YB9gQB+Q==","g":"CAAlDgATEAAlJgATNAATVwATbgDbfgAToADtowDtsAATsgATtwDtvADt4QAl5wDt6AAT6QDt7gAT8ADb/QDbAQETBwHtEgETIwETYgHtdwETiwElmQHtpgHbzAET0wEl4wET+QElBgITLQLtLgLbNAITPALtZgLtaALtjAITqQLtqwITyQLt9QLt/ALtQAMTYwPtbAPthgMTowPbuQMl2wMTBATtDQTtFATbGAQTNwQTRAQTVAQTkwTbtATtuwTt0AQT0QTtFgUTGgXtGwXtPQXtWQXtawUTbQXtfQUThwXtiQXtzAXb0AUl0QUT2QXb3AXt3QXt5AXt8QUl9wUl/wUlFgbtGgYTKgbtVwYlZgbtkQYTlwYlrgbtFAcTFgftFwftLQftLgclMAcTOwftRgftWAftaQcTawclhQft0Afb+gcT"},{"y":0,"v":"9R/o3+sUB7vtFxYRzgEB6Pzl/NDnAQgBAvkTGA8L9+4GBSHuFP/3IA8JERAZ+iYG5wslBwINJ/ncACLyAgH9+wn+Cg7wBfwODO381u0S+f8H7f8BBAAG8QPk+wD7Dur+Ae74BQf3BxL86vvg+/X55/wCEPcRHOzuBwYHEvz2+hXq8wIE+u737gESGvfrCgAI7v8BEfAB5BsG8ebwCv4E6yH2/hcI/hIB+gLv+AMH/fENCxkJA+f9CwX88/MDCQwC/wYFBwr79vYEEPUM+fb09gj9APXzDBEFB/D5/vn97eUQ9hL6BPIC+RMQCfX7Bvj27en3/gAE/ALp/Bj8+gwK8g==","g":"CAASEAASFQASGwASHwASJQASPgDuVQDukwAjlADuqAAStgASzgDu3QAS3gAS4wDuEwESFAESIwEjLwEjQAHubQHucAHuewHdpQESvwEjwQES2QEj+gESMALuWAIScwLufALuhwISiALdkQLdogLdyQLd5QIS5wIjKgMSLAPdXwPueAMjrQPd2QMS6APuHgQSPQTuRAQSXATuZATuagQSdwTugwQSlwTuoQTdpQQSugTuxQTd1AQSAgUSEAXuKAUSMQXuRgXubQUSegUSnQXdqgUjsAUS4AXu7gUSCQYSFgYSHAbdLwbuSQbdSwbuUQYjXwYjcQYSigYSlwZHmwburAbdxQbdygYS5Abd/QYj/wYSOwcjPgfuYAcSoAfupAfupgcSqAfd8wcj9Qcj/wcS"},{"y":0,"v":"EFj0FegPAPbXCi4C/f4G7xQf2e8RGwTz8grqEOcVGBQJ2PYS7PvqFfD0AxzxBvbn5RzyDxMJEBLn//UQ//wdB/oNCPUCEOkFAuX/8wr7BAYn7ekICxH5/AEJBfsF5v7eBPQPJvcLGvgSBPX1BRjz3/b8DvIKABYN4gviCe3zDgL2Dgz5IRoZ6wD8FAMU/ef3ABAUDfcGCAL1+ATeAQUIBAr/EQn1F/MNEBf89PoIBxz+BPj99hEM+goC9Qf9A/f2BwQRAv0ICQD4AQAX//8AAxAH+P8C//8DCP8F+RAMDAz49gX68QX/BxD++fb88Ab7AQP9BgX/9xP5CAQMCfMD/A==","g":"AADtNAATVQAmgQATgwDtjAAmmwATowDtqgAmrAATsADtxQDt4wDtEgETIwEmMAHtMQHtWQHtXgHtfQHahgEmrAHtrQHawQET0wHt6AHt6QHt9wET+QE5BQITGgLtUwITaQITcAITyQLtzAIT3QLt7gIm/wITGgMTKAPtRgPtZwMmbAPtcwMmewPtrAParwPt0APt2gMT9wMT+wMT/QPtGwTtXwQmZQQTaAQTaQTalQQTxQTa6wQTBgXtCQXaFQXaHwUTJQUmawUTbgUmcQXtcwXtoAUTpgXauQXtxAUT8AUTLgYTZgYmeQbtgQbaiAYTkAbalwYmvAbaxgbt+gbaDwcTEAcTJgcTeQfahAftiQftmgcTtAft"},{"y":0,"v":"/S8F+fEPIfXaAvH8+f7lLPIPBRMn+PPv+gsFAgAREAoVsBIRBOoC+fgzCAX68wv5ARQK9fD8KfzwCv7z9gXnE/kFM/bVJf/s/PoIEQIQ6xPiB+sB/B4D8v7u5uvzBvD8CQj26h4VCh0OBvH9AQ75BewK9wD1CAT84/QEAwv08uv/ER4LCf8c7vQSFf/3+fYICAEW9fL2/gch/f/wDvvrCAQS/Qga6BD6BfD9CQkFA/0G/wDk8BIa6/73Dv0L+/jv/BIFEgf/DQMJDA0GBQcD/gL19hkRAgIA+QIK7gH7Cf7n/QX6/w4C+/n7AP///wn0BQETAPoSBQDs9wwGAAL6/w==","g":"FgAURQAoeQDsfADYgwDsjAAUpAAUrwDssADs3gAo4wDYEQHsIwEUbAHYmgEowQEUzAEU0AEo7wHY8gHY9wHsDALsGALYNQLYOQLsOgIoUwIUaQLYrgLsyQLszAIU0ALs+gLYGgMUJwPsPAPsZgMorwPsswMUzwPsDATsGwTYiQTsigQoxQTExwTs4gQU8wQUAAXsAQXYCQXYDgUUJgXsOgXsUAUUUgUUcwXYpgXYqwUUsQXY8gUUGgbsQwbsRwbslgYUlwYooQbsqwbYsgbsygbsSwfsXgfYhQcUmgcUtgfsvQfszgfs1Afs3wfs+gcU"},{"y":0,"v":"CBPN5Qz56uDcCfb/7iEc/hUKBxTp7RYDCTn9/v4L/xMIAuwE6PoBAfMK8APn6xYZ5v/68vsQ+SHoyeEd8eME+e4S7fL4GQgTAvv3/PLsDwX4EAX//hX55t74HNwI/BILAOUJCw8UK+X8Dd30/Qwe6vHwDfcI9foNAQH+HBLrHeEFCwgE8/X58/L4A/zw+RoL+/n9///3HusPC/H9EQj4/hQMBAn1BfwECOQBEQII/g8H7Ab3Egb0Cg8E+ugB+AMM/Bbx+fQQCfkLAQMV7wHxEQT7Huz17wX6+P0BDP/0/fkBAgYK+fsF+xoCB/72D/YCBvYEAA0L+Af++P70/vb//g==","g":"BADsEAAUFgAUOgAUPAAUdgAUhAAUjADsjwAUlADsowDsqADs5QDZ6gAUFAEULwEUMAEUMQHsPgHZTAEnegEUjwHslgHsnwEUpgHsrQHs6wEU/gEUGALsIQInJgInQwInVALsoQLZpgLsrALsuwInwgIUzAIU2wIUCAMUHQPsMQPsSgMUUgMnqAMnqwMUswMUtwPZvgMUzAMnCQQUJQQUaQQUawTZkwQUlQTsngQUyQTZzwQnHAXsNgUnOgXsPQUnRgXsXgXsYQXsaAUUnwUU6gXsLwYUPAbsSgYnWwYUXwZPhgbsngbZvQYU0Abs6wYUAgfsDwcUOQfspgfsxwcn0gfZ2gfs/wcU"},{"y":0,"v":"9TLv3wrWB+fhBvMX+w0IEfb+BwINFxPjDR0ZF/oQARf60gUqDRr2A+34H/v1AwAJ/gIN+xsOIA/rBAIZBg0eAPgHE/j8/Pb8DAYQ++j7/wj6+w7/ExUYDgIJA/cT+Pr9H/AIBAcjIAgZ9fD+GRcI8/4W2ubr9gYP6/XVG+n9H//5/g/wEAP97N/vEw39Bvn4BgAQ8eUVDPj19Aj/EP32EgkX6wQGB+n7CA8GAvcCCCAI5fgEFvoCAxMA7RMLAwP0DQIGCwP+Fg/0+f8e+f8JAwUa9/gM8PoB/PLvDRX9Fe/76Qf08/0BCA8I+AICAP0B+/8I/wIV9vcDBBcAEfUK8w==","g":"AADtAwATFQATGwATKQDtNAAnPwDZjAATnADZpADtqwDZsQATvADZwwDtEgETIwETNgETXgHtYgETaQEncAHtrAHt3gEn+QEnFAITiALtpQLtrALtrwLZtgLtyQLtzAIT/wITAQMTGgMTMQPtRgPtZwMnbAPtcwMnkwMTrwPttwPt4gPtNgTtWgTZXwQTaQQTwAQn0QTtIQUTIgUTKAUTLwXtRAXtawUTbwUncQXtoAUTpQXtpgXZ6gXtCAYTFwYTWwYTcAYTdQYTeAbtiAYTiwbtkAbZlgbtlwY60gbtDwcnWgcnXAcncgcneQfZfQfthAfZlwfZmgcToAftowcTsgfttAftvAft0gcn8wfZ"},{"y":0,"v":"4hG+/CUP6+D+CQMY8xD5Bh3cEe/0CxHL6TAH1esVAf4I9wz2JfTr/+ni+vHlBxILABQJBBL4/gTpCAX6AAwHDP7sDfD0KQQQF+sB+wj2FxLnH/f7IPr7ASHwFQMR/fv0HA0H7QL/CgAQ9/D5BhMC4usSFfICCwP/9vf39fz1+ggSGAjxAeX1//oACPYEAez3AQT48wDs+BIF+PYQDAMHBg8GFe4M7hUCG/H64gUYC93w/hMaAw8N7hr6CwYGCuf4Bv8MFvv/CfsW6QcM/PsFBO/0/RUJAwX78//28/P4AfcB9AsE+woTDQIK+wAG+fb8EQEA8/4RBQgG9f8MBgD6/Q==","g":"AQDuEQASIAASKAASKQASPADuUgAScQDuggDumgDu2QDu4wDu8AAjAwESEAHuGAESHgESIAHuJAHdKwHuOAHuQQHuUgHufwHuhQHdmQHdsgESzAES5QHu/gESBQLuEALuEgISKwLdLAIjPQLdVAISaAISdwLukwISwwISxALuyQLdBwMjFAMSIwPuLAPuMQMSMwPuTAMSVgMSXAMSZgMSqQMjsgPdwAMjwwMS5AMSAATuDgTuFATdHgQ1OQTdPQQSSgQSTQQSWwQjaQQSdATuegQSngQSowTuyQQj5ATu5QQSDAUjEwUSFQXdFwXuTQUjTwXuUQUSUgUSVQUSYgXuaAXujgXdlwUSqAXduwXd6wUS7QUSDQYSJwYSNwbuPQbuWAYjcwYSdgYSfgbuggYSjwYjpgburQbuxwYSHAfuSgcSWQfuXgfdegcSfwcjkAfulQcSoAcSrwfu0gcS2Afd2wfu3QcS5Qfu"},{"y":0,"v":"+RfxGfni4+DW+xUM9xIQEuQf9vYNCvcD+w8K8/cWIxH23/7/Ev/1FQkGCxQb/wsBA//6B/IKBvQTBTYX5OARCuTj/Pb0GgoPBPjk9Rvp4QD1AwsBAyDu4grp4e4S+gsDA+v5+gANBvzkBtUTGwAADgH05AYMAiANBQEQGATzEf71LAwFEPkI+groDPT4CuoC+hMU4QT5+P3/7xP8CPABHf8T/intA+zVAgQOAgQXCv/0+/4IBPT+AQID7vgIAwMDBBAFCPnl/Qjw+AAX8f36BgIB9Pr77wP3/gn/+xP1Df7/6wjy/fsGAv/l9A0LEQTw8gYMAPD6/hALCQUGEAAW+A==","g":"AADtBQATKQDtNAATRADZUAATWQATegDZggDtmwAnqAATuQAT1gDtEgETIwETVAETZwHZlAHZmQHtqgHtwgHt+AHZ+QEnDALtLQLtPgLZSQITUQInZgLthQITjgITkwLtmgLtrAITyQLZ/wLtGgMTGwMnMgPtTQMTYwPtbAPtdQPtrwPtDgTtJATtLgTtNAQTOQTtPQQTRAQTYAQnYQTtgQTt+gQT/gQTFQWyFgUTIAUTUwXZYAUnawUTfAUnjAUTjwXtpgXZsAUnzQXt2AUn5wXZHQYnXwYnZAYTiQbtlQbtlwYn5AbZFAcTJgcTfQftfwfZiwftmgcT"},{"y":0,"v":"0z6+8hEw+MfhDxHv1B8R9APZ9gXuAf/4+x8NJfYaDfkM+On/7RMM/RX+9/sDGyMm9BIPBgf4If3/5gH+7fcS/PL+CAUD+wQADAoP9d4FCwAQ+xr7EQkP9AL5+fcKCfAEBtUB8wUPBQcABvfo7+0L+BIjBPoTEQr0ASfrFgwNBufwA/rtDfsC5wr14gYN/wkAAw3//AEEAvMD8v77B/oK/g0TDgnoAPMHCf3r+uz+BfkUDAsLBQIAEAvuGAAHE/cC9QUTDgQN/Pb8+PX47P/1CQD79Af4BAQJCgv8+AQK+ev+ARIBBPoS+/3/+/X7Dv4ECv0C8wn/AQ/5/AD67/0L/Q==","g":"CwAlEAATLgATMwATPAATbwDtggDthgDtowDtpgDtsAATzQAl4wDt5QDt6gAT7gDt8QDbAQETAwHtHQETLwETQQElWAEleAHtrQHbtwETwQETyQHtzAET0gHt2QEl9wHtAALtHQITIQLtJgIlSQLtUwIThwITiwIl2wIT5ALt8wLt+gLt/gLtGgMTIwPtPgPtWQPbZgMTogPtvgMlxAMlygMT4gPt7QMl7gPtBgTtCwTtDQTbXQTtagTtdwTbngQTwQTbxQTb1AQT5QQT6gQT+QTbGwXtIgXbXgXtZgXtlwUTsQXb4wUT+AXbDQbtEwYTFgYTIgYTIwbtPAbtcwbtdgYllgbbzAbb4wYTXwcldAcTiQftkQcTlAcTnwcTrQclwwcT0gfb1wfb2wcT7QcT"},{"y":0,"v":"+Drh/QnY6N3sJAcp0w/o5AEO/vMoIhLf+gsHExEf8/T3AOwBFd7Y+/UH/PYDHfgJ+QIP6fAO+gz19vMOCuYLDQnqBO3k9R4A9PsXAfr8BgX7/+/4/v4A+e4JHv4r9QznFgUQ8wYK+vv5CwH76A0XCf4M8+gB/Bf9+Ab1BeLq/Rb06O4OC+v2/Q8BDgADFAIF/u0CBwIEBRUM+wIADwIHDRoA8wwU8RcMBPgV+v8T6xMJ3v4E/Qry9wgK9gHs/vQJ/f/5K+sQE/4O+wsS/w3/BfvvAiAPAAQK+fDw/gv7AgIABA75ARQIBf8B//8QAf/p/f4L9/gYC/Xt+v4N/QcD9A==","g":"EAAVIgAVMAAVNQDrOQAVRwAVlADrsAAVuAAVzwAV5gDr9QDVCgHrMQHrOQEVUAHrWwHraQEVngHVnwEVogEVqQHVxgHr3wEr5wHr8wEV/gEVJQLVTwLrWgLVbQIVsQLrtQIVvwIV6gLr9QLrGwMVKQMVPwMVSwPrUQMrbgMV8QPrHwTVaAQVeATVpQQV3gTrAgXrKgXVRgXrSwUVUQUrdAXrfQXVigXVkgUrkwUVmQXVvAXVXwYrdAbregbrswZAvQbrwQYVxAYVzwbr9Abr/gYVCwfrHwfrTgfrfgfrmgfrpgfVwQfrwgcV/gcV/wcV"},{"y":0,"v":"EzI0DdQMQQMKGNv4FRETD9oO/vEFFQYLBfIL/e3+HCfyEeMK9AsC8BMX4e3P5OsTEgEe1A4FEy3j/+3u9QgdC+gUGukMHf3nCAjj6/XsARUF6uT3Av0WB/Lp+wUK6gMLG//rCfL4CAD8AggG/RH68vYA8/P0EgP6EAQd8/D17AnwBAUJ8AEQ+AX99RIJ9gIWAvz39fPv9/YFAPwDEu4CBwb+BfD9Avr2CuUB8RUA/PcT/An7AOn7+QIEGu/uBAH3/gj5AAAE/QEB9wAH+Qn79/z8CQIG8wkBAvEBCf75/wX39AP+6PQD+woGC/jy9wAIAwIOAQMD/fX9AQcEAv0RBQ==","g":"DwDrFgAqKQDWSgAVYgAVfQDWhwAVjwAVmwAV6gAVIwEVLgEVOQHrQwEVSAHrTQEqVgEVqwHrxAEVxwEVzgHr1AHr2gEq3QEV8wHrHAIVMALrfwLWqwIquQIqyQLr3QIq5wIV8ALr9QLr9wIV+QLrPAMVSQMVSgMqTQPWZAMVmwMVtgPrxAPW+APrEATrMwQVPQTrVgTraQQVjgQqmwTrngQVvwTrBgXWFAXrFQXWIwXrVgUVZQUV0AXr2AUqIQbrRwYVXgYqlwYqvwYVygYVDgfrOQfrXQfWbgcVcAcVmwcqngfroQfrpQfr0gfW5wfr"},{"y":0,"v":"4CzQ4vXx88Pr+wD2AL/i/QcDAuoP+Rr3EA8qAxoGAA//4wMSCOQ4DxMNMhD6EvYBBAoB+/8RAiHr9fwD2xj46AP5IvoDDQf/Eu8B/f35+yDzEfT4BBkR+wH0/gIK/ef9F/gbAgH6Bwj0+gD6/BcQ6gAODPQCDhod8erfB/wWFAoE/gr/+v/46PcJI/0L9+wRFvwC7+wAEggPBgIMGfr4DgEb9wIO+P39+QwAAf8GEBMLBhAJA/335Ar79/0AAPr39Av9DA0FCwQC8AYP+gD5Bf0O8gcY+QAH9/cBBgj7FPUE+h3q+A4IAgT//ff6BQUBBgYN/P0TCgcA+wP8Au4A8w==","g":"BQATHQATIgATKQDtPgDtQwATWQDtkQAlmwATpwAT1gDt5QDtEAHtIwETKwHtLAETLQHtUQETVAETWwHtcAHtlwHtmgETpQETqQHbwQHtygET0QHb5QHt8AET/AElAQLbGwITJQLbQAITiALtlwLtnAITrALtyQLb1gIT/QIlAQMTBQPbDwPtMQPtOAPtPgPtZgMTaAMThgMTmgMloAMTtwPtwwMl0QMl6gPt/gPtBwQTFATbRATtWATtWgTbswQTtAQTuAQl4wQl6gTb+AQTFQXbKAUTUgUTbAXbeQUTiQXbmQUToAXb1wXb6gXtHAbbXwYlegbtiQYTlgbtlwY41wYT4Abt7QYT+Qbt/QbbDwcTHAftJgcTQwcTXgfbhAftlQcTxgft8gcl"},{"y":0,"v":"9VbkCxX3Ef7oF+r76gv25AwA6wnxCfnuAgHd6e8c/DAZ+QP7+yT9CALtGf70Chz6Efnz+fQM8Q/q/u8C6Qr6D+wK6hse9v3q/ggJ5ubU9P3s7xkH4BL8+/kP+ev7+fsIAAD8CAQUGBPb6/HoCgXr5//xGg//BwoK6+f/HfwRDuUT+gX4IwIKGwT5CQv0BwIoBwT8FOz8/fcB/x0PBvjqFggS/gb5C/H0+P/++/ca9wwTCPvzAgf+Dgv49vr/DdcQ9wj8D/3/+/zu/fMI9er/EvkF/wMCAAEGD/oLAPT2AAQE7xP1ABMR9Ab5CP72CQL5/wL6+QMDAQoG/QwG+PwGCg==","g":"AADuCQDcNAASNQDcNwAkOgDuPADcSwASTwDcewAkfQDujAASowDupgDuywAS6gAS9gDu/QASEgESIwEkcQHurQHcugESzAES0gHu7AEk8QHc+QEkHgISHwISYgISaQIShAISiALunwIkoQISwwISyQLczAIS5ALu5QLu/AISGgMSWQPcZgMSbAPugAPuiAPujAMSqwMSrwPusgPutgPu7QPcKAQkNgTcRAQSXQTuXwTuZQQSngQSzQTu1AQSAAXcGgXcLAUSPAXuRQXuRwUSUAUSXgXuawUSdQUSdgUSnAUSpgXcyAXuyQXu8AXuDgbcLwbuMwYSOQbuVwYkXwYkYwYkcwbulwZItQYS6wYS/wYSBQfcSgfcjQcSkQcSmgcSuQfu0gfK6QcS"},{"y":0,"v":"MCzdAwb3/KvtDhzr9OcEJwcP9ADx5/X3H//9BAMKAQMi1xz4Afv9AOvfBAgD/Anm7fj7//sLH/IH/SAG6v4r6hrx/wIOEQTl/h353+r99wAT4/EE6Rf+HQcKCQEdDgYTD/L27fUFB+EH/+EX+PoA5uoY6fX9F/Xr9QvuJRTt7fz/ChcCEvAQ/vLn9OUIBAsOC/EC9ev4BQ/89wEC9P38+/wJAugD8/L9B/v9BgUKCwYHAwkC9fgG+Qn96AP/BP0EDwn79QL3CQUI/gAK8vzwDPUF+PML8/wP+RH2B/8ADwD5/RHx/P/19u8OA/H8BBH4BwYN/P8GCgn/Af8HCfwGCg==","g":"BQDvEwDvPADvTADvcgDvmwARyQAi0QAR3QAi5QAR5wDv6gDv9wDvBQEiDQERIwERVAHvWwERZwERaAERcgHefwHvkAERnAHv0QHv0wHv1QHv2gHv8AEiBQIREQIRMALvOAIiWQLvegIRhwLvigJEkgLvmALvtgIRxAIRxQIRyQLv0gIRCwPvGQPvGgMRGwMRHQMRNgMRQQMRSAPvTAMRTgMRWgMiYgPvfgMRkwMilAMRmQMRqAPvrwPv1AMR+QPvBwQROQTePQTvZgTvZwQRbATvngQRygQizgTv1QTvEgXeFQXeGwURHwURQAUiQgXeRAURVAXvVwURZQXvdwXvegXehgUiogURpgXeqQUivAXvwwXvDQYRJgbvOgbvQAYRRgbeWgYiaQYieQbvfAbefgYRiAbvlQbelwYimwbv8QYR9QYiEAcREQfvFQfvIwcRKgfvOAfeQAfeQgfvUQfvWAcRYgciZwfvmgcRsQcR/wcR"}];
+
+// --- src/model.js ---
+globalThis.Xift = globalThis.Xift || {};
+
+// Logistic regression over writing signals, author/domain, static embeddings and
+// sparse signed hashed n-grams. Refits over every stored example on each click with
+// decoupled per-block ridges so authors, signals and text features adapt at their own pace.
+const MAX_EXAMPLES = 1500;
+const POWER_ROUNDS = 12;
+const POWER_MARGIN = 1.3;
+const NG_DIM = 2048;
+const NG_MASK = NG_DIM - 1;
+const TASTE_SCALE = 8;
+const TASTE_HIDE_FLOOR_FEED = 0.35;
+const TASTE_HIDE_FLOOR_COLD = 0.42;
+const TASTE_KEEP_FLOOR = 0.25;
+const MIN_FEED_COUNT = 10;
+
+Xift.Tuning = {
+  BIAS: -2.5,
+  RIDGE: 0.45,
+  NG_RIDGE: 0.6,
+  AUTHOR_RIDGE: 0.4,
+  SIGNAL_RIDGE: 3,
+  ITERATIONS: 60,
+  SEED_WEIGHT: 0.7,
+  FEED_KEEP: 0.18,
+};
+// A Not slop click is an explicit correction, so it counts twice.
+Xift.LABEL_WEIGHTS = { slop: 1, keep: 2, bookmark: 1, like: 0.4, notInterested: 0.75 };
+Xift.THRESHOLDS = { calm: 0.7, balanced: 0.5, strict: 0.3 };
+
+Xift.fnv1a = (str) => {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+};
+
+Xift.hashId = (id) => (id ? Xift.fnv1a(String(id)).toString(16).padStart(8, '0') : '');
+
+function bytesToBase64(bytes) {
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin);
+}
+
+// One signed byte per dimension. Unit vectors rarely pass 0.5 in any dimension,
+// so scaling by 254 spends the byte on the range that occurs.
+Xift.packVector = (vector) => {
+  const bytes = new Uint8Array(vector.length);
+  for (let i = 0; i < vector.length; i++) {
+    bytes[i] = Math.max(-127, Math.min(127, Math.round(vector[i] * 254))) & 0xff;
+  }
+  return bytesToBase64(bytes);
+};
+
+function unpackVector(packed) {
+  const binary = atob(packed);
+  const vector = new Float64Array(binary.length);
+  for (let i = 0; i < binary.length; i++) vector[i] = ((binary.charCodeAt(i) << 24) >> 24) / 254;
+  return vector;
+}
+
+Xift.extractNg = (text) => {
+  if (!text) return { idxs: new Uint16Array(0), vals: new Float32Array(0) };
+  const low = String(text).replace(/https?:\/\/\S+/gi, ' __url__ ').toLowerCase().slice(0, 320);
+  const acc = new Map();
+  const add = (key, w) => {
+    const h = Xift.fnv1a(key);
+    const idx = h & NG_MASK;
+    acc.set(idx, (acc.get(idx) || 0) + (h & 0x80000000 ? -w : w));
+  };
+  const words = low.match(/[a-z0-9']+/g) || [];
+  for (let i = 0; i < words.length; i++) {
+    add(`w:${words[i]}`, 1);
+    if (i + 1 < words.length) add(`b:${words[i]}_${words[i + 1]}`, 1);
+  }
+  const pad = ` ${low} `;
+  for (let i = 0; i <= pad.length - 4; i++) add(`c4:${pad.slice(i, i + 4)}`, 0.5);
+  let n2 = 0;
+  for (const v of acc.values()) n2 += v * v;
+  if (!n2) return { idxs: new Uint16Array(0), vals: new Float32Array(0) };
+  const inv = 1 / Math.sqrt(n2);
+  const sorted = [...acc.entries()].sort((a, b) => a[0] - b[0]);
+  const idxs = new Uint16Array(sorted.length);
+  const vals = new Float32Array(sorted.length);
+  for (let i = 0; i < sorted.length; i++) {
+    idxs[i] = sorted[i][0];
+    vals[i] = sorted[i][1] * inv;
+  }
+  return { idxs, vals };
+};
+
+// 3 bytes per non-zero quantized bucket: Uint16LE index + signed Int8 value.
+Xift.packSparseNg = (ng) => {
+  if (!ng?.idxs?.length) return '';
+  const kept = [];
+  for (let i = 0; i < ng.idxs.length; i++) {
+    const q = Math.max(-127, Math.min(127, Math.round(ng.vals[i] * 254)));
+    if (q !== 0) kept.push([ng.idxs[i], q]);
+  }
+  const bytes = new Uint8Array(kept.length * 3);
+  for (let i = 0; i < kept.length; i++) {
+    const [idx, q] = kept[i];
+    bytes[i * 3] = idx & 0xff;
+    bytes[i * 3 + 1] = (idx >> 8) & 0xff;
+    bytes[i * 3 + 2] = q & 0xff;
+  }
+  return bytesToBase64(bytes);
+};
+
+Xift.unpackSparseNg = (packed) => {
+  if (!packed) return { idxs: new Uint16Array(0), vals: new Float32Array(0) };
+  const bin = atob(packed);
+  const count = (bin.length / 3) | 0;
+  const idxs = new Uint16Array(count);
+  const vals = new Float32Array(count);
+  for (let i = 0; i < count; i++) {
+    idxs[i] = bin.charCodeAt(i * 3) | (bin.charCodeAt(i * 3 + 1) << 8);
+    vals[i] = ((bin.charCodeAt(i * 3 + 2) << 24) >> 24) / 254;
+  }
+  return { idxs, vals };
+};
+
+function packFloat32(arr) {
+  return bytesToBase64(new Uint8Array(arr.buffer, arr.byteOffset, arr.byteLength));
+}
+
+function unpackFloat32(packed, length) {
+  if (!packed) return new Float32Array(length);
+  const bin = atob(packed);
+  if (bin.length !== length * 4) return new Float32Array(length);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Float32Array(bytes.buffer);
+}
+
+function normaliseHandle(value) {
+  return String(value || '').trim().replace(/^@+/, '').toLowerCase();
+}
+
+function normaliseDomain(value) {
+  return String(value || '')
+    .trim()
+    .replace(/^domain:/i, '')
+    .replace(/^https?:\/\//i, '')
+    .replace(/\/.*$/, '')
+    .replace(/^www\./i, '')
+    .toLowerCase();
+}
+
+function domainMatches(postDomain, ruleDomain) {
+  return Boolean(postDomain && ruleDomain && (postDomain === ruleDomain || postDomain.endsWith(`.${ruleDomain}`)));
+}
+
+function startWeight(model, feature) {
+  if (model.start && Object.hasOwn(model.start, feature)) return model.start[feature];
+  return feature.startsWith('s:') ? Xift.SIGNALS[feature.slice(2)]?.weight ?? 0 : 0;
+}
+
+function weightOf(model, feature) {
+  if (model.weights && Object.hasOwn(model.weights, feature)) return model.weights[feature];
+  return startWeight(model, feature);
+}
+
+function sparseFeatures(post) {
+  const features = Xift.detectSignals(post).map((name) => `s:${name}`);
+  const handle = normaliseHandle(post.handle);
+  const domain = normaliseDomain(post.cardDomain);
+  if (handle) features.push(`a:${handle}`);
+  if (domain) features.push(`d:${domain}`);
+  return features;
+}
+
+function dot(a, b) {
+  let sum = 0;
+  for (let i = 0; i < a.length; i++) sum += a[i] * b[i];
+  return sum;
+}
+
+function normOf(arr) {
+  let sum = 0;
+  for (let i = 0; i < arr.length; i++) sum += arr[i] * arr[i];
+  return Math.sqrt(sum);
+}
+
+function centerNorm(vector, mu) {
+  const out = new Float64Array(vector.length);
+  let n2 = 0;
+  for (let i = 0; i < vector.length; i++) {
+    const c = vector[i] - (mu[i] || 0);
+    out[i] = c;
+    n2 += c * c;
+  }
+  if (n2 > 0) {
+    const inv = 1 / Math.sqrt(n2);
+    for (let i = 0; i < out.length; i++) out[i] *= inv;
+  }
+  return out;
+}
+
+let cachedSeedMean = null;
+let cachedSeedSource = null;
+
+function seedMean(size, seeds = Xift.SEEDS || []) {
+  if (cachedSeedMean && cachedSeedSource === seeds && cachedSeedMean.length === size) return cachedSeedMean;
+  const mean = new Float64Array(size);
+  let count = 0;
+  for (const s of seeds) {
+    if (!s.v) continue;
+    const v = unpackVector(s.v);
+    if (v.length !== size) continue;
+    for (let i = 0; i < size; i++) mean[i] += v[i];
+    count += 1;
+  }
+  if (count) for (let i = 0; i < size; i++) mean[i] /= count;
+  cachedSeedMean = mean;
+  cachedSeedSource = seeds;
+  return mean;
+}
+
+// Largest eigenvalue of the data's weighted second-moment matrix. The cheap bound,
+// the sum of squared row norms, grows with history and would shrink the step until
+// new clicks barely registered.
+function largestEigenvalue(rows, denseSize, ngSize, slot, length) {
+  let vector = new Float64Array(length);
+  for (let i = 0; i < length; i++) vector[i] = 1 + (i % 7);
+  let eigenvalue = 0;
+  const next = new Float64Array(length);
+  for (let round = 0; round < POWER_ROUNDS; round++) {
+    next.fill(0);
+    for (const r of rows) {
+      let sum = 0;
+      if (r.v) for (let i = 0; i < denseSize; i++) sum += vector[i] * r.v[i];
+      if (ngSize && r.ng) {
+        const { idxs, vals } = r.ng;
+        for (let k = 0; k < idxs.length; k++) sum += vector[denseSize + idxs[k]] * vals[k];
+      }
+      for (const f of r.f) sum += vector[slot.get(f)];
+      sum *= r.w;
+      if (r.v) for (let i = 0; i < denseSize; i++) next[i] += sum * r.v[i];
+      if (ngSize && r.ng) {
+        const { idxs, vals } = r.ng;
+        for (let k = 0; k < idxs.length; k++) next[denseSize + idxs[k]] += sum * vals[k];
+      }
+      for (const f of r.f) next[slot.get(f)] += sum;
+    }
+    eigenvalue = normOf(next);
+    if (!eigenvalue) return 0;
+    const inv = 1 / eigenvalue;
+    for (let i = 0; i < length; i++) vector[i] = next[i] * inv;
+  }
+  return eigenvalue;
+}
+
+// People click Slop far more than they click Not slop, and a model fed only Slop
+// learns that everything is slop. Posts scrolled past unmarked are mostly fine, so
+// the average post seen stands in as a keep, sized to the imbalance in the clicks.
+function feedKeepRow(model, rows, denseSize, hasNg) {
+  // Keeps count once regardless of weight, so weighting corrections up doesn't shrink the anchor.
+  const imbalance = model.examples.reduce((sum, e) => sum + (e.y ? e.w : -1), 0);
+  const { FEED_KEEP } = Xift.Tuning;
+  if (imbalance <= 0 || !FEED_KEEP) return null;
+
+  let v = null;
+  if (denseSize) {
+    const source = model.seenSum?.length === denseSize ? [model.seenSum] : rows.filter((r) => r.v).map((r) => r.v);
+    if (source.length) {
+      const sum = new Float64Array(denseSize);
+      for (const vec of source) for (let i = 0; i < denseSize; i++) sum[i] += vec[i];
+      const norm = normOf(sum) || 1;
+      for (let i = 0; i < denseSize; i++) sum[i] /= norm;
+      v = sum;
+    }
+  }
+
+  let ng = null;
+  if (hasNg) {
+    const acc = new Float64Array(NG_DIM);
+    if (model.seenNgSum) {
+      const seenNg = unpackFloat32(model.seenNgSum, NG_DIM);
+      for (let i = 0; i < NG_DIM; i++) acc[i] = seenNg[i];
+    } else {
+      for (const r of rows) {
+        if (!r.ng) continue;
+        const { idxs, vals } = r.ng;
+        for (let k = 0; k < idxs.length; k++) acc[idxs[k]] += vals[k];
+      }
+    }
+    const norm = normOf(acc);
+    if (norm > 0) {
+      const inv = 1 / norm;
+      const nz = [];
+      for (let i = 0; i < NG_DIM; i++) if (acc[i] !== 0) nz.push(i);
+      const idxs = new Uint16Array(nz.length);
+      const vals = new Float32Array(nz.length);
+      for (let k = 0; k < nz.length; k++) {
+        idxs[k] = nz[k];
+        vals[k] = acc[nz[k]] * inv;
+      }
+      ng = { idxs, vals };
+    }
+  }
+
+  if (!v && !ng) return null;
+  return { v, ng, f: [], y: 0, w: FEED_KEEP * imbalance };
+}
+
+Xift.addSeen = (model, sum, count, ngSum = null) => {
+  if (!count) return;
+  if (sum?.length) {
+    model.seenSum = sum.map((x, i) => Math.round(((model.seenSum?.[i] || 0) + x) * 1e3) / 1e3);
+  }
+  model.seenCount = (model.seenCount || 0) + count;
+  if (ngSum?.length === NG_DIM) {
+    const prev = unpackFloat32(model.seenNgSum, NG_DIM);
+    for (let i = 0; i < NG_DIM; i++) prev[i] += ngSum[i];
+    model.seenNgSum = packFloat32(prev);
+  }
+};
+
+// Accelerated gradient descent, with a step set from the logistic loss's largest
+// possible curvature, so it needs no tuning per user.
+function fit(model, seeds) {
+  const { BIAS, RIDGE, NG_RIDGE, AUTHOR_RIDGE, SIGNAL_RIDGE, ITERATIONS, SEED_WEIGHT } = Xift.Tuning;
+  const rows = [
+    ...seeds.map((s) => ({
+      v: s.v ? unpackVector(s.v) : null,
+      ng: s.g ? Xift.unpackSparseNg(s.g) : null,
+      f: [],
+      y: s.y,
+      w: s.w ?? SEED_WEIGHT,
+    })),
+    ...model.examples.map((e) => ({
+      v: e.v ? unpackVector(e.v) : null,
+      ng: e.g ? Xift.unpackSparseNg(e.g) : null,
+      f: e.f || [],
+      y: e.y,
+      w: e.w,
+    })),
+  ].filter((r) => r.w > 0);
+
+  const denseSize = rows.find((r) => r.v)?.v.length || 0;
+  const hasNg = rows.some((r) => r.ng?.idxs.length);
+  const ngSize = hasNg ? NG_DIM : 0;
+  const feedKeep = feedKeepRow(model, rows, denseSize, hasNg);
+  if (feedKeep) rows.push(feedKeep);
+
+  const names = [...new Set(rows.flatMap((r) => r.f))];
+  const denseTotal = denseSize + ngSize;
+  const slot = new Map(names.map((name, i) => [name, denseTotal + i]));
+  const totalDim = denseTotal + names.length;
+  const start = new Float64Array(totalDim);
+  const ridge = new Float64Array(totalDim);
+  ridge.fill(RIDGE, 0, denseSize);
+  ridge.fill(NG_RIDGE, denseSize, denseTotal);
+  for (const name of names) {
+    const idx = slot.get(name);
+    start[idx] = startWeight(model, name);
+    ridge[idx] = name.startsWith('s:') ? SIGNAL_RIDGE : AUTHOR_RIDGE;
+  }
+
+  const maxRidge = Math.max(RIDGE, NG_RIDGE, AUTHOR_RIDGE, SIGNAL_RIDGE);
+  const eig = rows.length ? largestEigenvalue(rows, denseSize, ngSize, slot, totalDim) : 0;
+  const step = 1 / (0.25 * POWER_MARGIN * eig + maxRidge);
+
+  const current = Float64Array.from(start);
+  const lookahead = Float64Array.from(start);
+  const gradient = new Float64Array(totalDim);
+
+  for (let iteration = 1; iteration <= ITERATIONS; iteration++) {
+    for (let i = 0; i < totalDim; i++) gradient[i] = ridge[i] * (lookahead[i] - start[i]);
+    for (const r of rows) {
+      let sum = BIAS;
+      if (r.v) for (let i = 0; i < denseSize; i++) sum += lookahead[i] * r.v[i];
+      if (ngSize && r.ng) {
+        const { idxs, vals } = r.ng;
+        for (let k = 0; k < idxs.length; k++) sum += lookahead[denseSize + idxs[k]] * vals[k];
+      }
+      for (const f of r.f) sum += lookahead[slot.get(f)];
+      const clamped = Math.max(-500, Math.min(500, sum));
+      const residual = r.w * (1 / (1 + Math.exp(-clamped)) - r.y);
+      if (r.v) for (let i = 0; i < denseSize; i++) gradient[i] += residual * r.v[i];
+      if (ngSize && r.ng) {
+        const { idxs, vals } = r.ng;
+        for (let k = 0; k < idxs.length; k++) gradient[denseSize + idxs[k]] += residual * vals[k];
+      }
+      for (const f of r.f) gradient[slot.get(f)] += residual;
+    }
+    const momentum = (iteration - 1) / (iteration + 2);
+    for (let i = 0; i < totalDim; i++) {
+      const wNew = lookahead[i] - step * gradient[i];
+      lookahead[i] = wNew + momentum * (wNew - current[i]);
+      current[i] = wNew;
+    }
+  }
+
+  model.bias = BIAS;
+  model.dense = Array.from(current.subarray(0, denseSize), (w) => Math.round(w * 1e4) / 1e4);
+  model.ng = ngSize ? Array.from(current.subarray(denseSize, denseTotal), (w) => Math.round(w * 1e4) / 1e4) : [];
+  model.weights = Object.fromEntries(names.map((name) => [name, Math.round(current[slot.get(name)] * 1e4) / 1e4]));
+}
+
+function pruneUnknownSignals(map) {
+  const clean = {};
+  for (const [feature, weight] of Object.entries(map || {})) {
+    if (typeof weight !== 'number' || !Number.isFinite(weight)) continue;
+    if (feature.startsWith('s:') && !Object.hasOwn(Xift.SIGNALS, feature.slice(2))) continue;
+    clean[feature] = weight;
+  }
+  return clean;
+}
+
+Xift.newModel = (seeds = Xift.SEEDS || []) => {
+  const model = {
+    version: 3,
+    bias: Xift.Tuning.BIAS,
+    start: {},
+    weights: {},
+    dense: [],
+    ng: [],
+    seenSum: [],
+    seenCount: 0,
+    seenNgSum: '',
+    mutedAuthors: [],
+    tasteRules: [],
+    examples: [],
+    labels: 0,
+  };
+  fit(model, seeds);
+  return model;
+};
+
+// Migrates v1 (word weights) and v2 (384d MiniLM) cleanly to v3 (256d Potion + Ng2k).
+// Keeps learned author/domain/signal weights as starting points and drops unknown signals.
+Xift.migrateModel = (saved, seeds = Xift.SEEDS || []) => {
+  if (saved?.version === 3) {
+    saved.start = pruneUnknownSignals(saved.start);
+    saved.weights = pruneUnknownSignals(saved.weights);
+    saved.dense = Array.isArray(saved.dense) ? saved.dense : [];
+    saved.ng = Array.isArray(saved.ng) ? saved.ng : [];
+    saved.seenSum = Array.isArray(saved.seenSum) ? saved.seenSum : [];
+    saved.seenCount = Number.isFinite(saved.seenCount) ? saved.seenCount : 0;
+    saved.seenNgSum = typeof saved.seenNgSum === 'string' ? saved.seenNgSum : '';
+    saved.mutedAuthors = Array.isArray(saved.mutedAuthors) ? saved.mutedAuthors.map(normaliseHandle).filter(Boolean) : [];
+    saved.tasteRules = Array.isArray(saved.tasteRules) ? saved.tasteRules : [];
+    saved.examples = Array.isArray(saved.examples) ? saved.examples : [];
+    saved.labels = Number.isFinite(saved.labels) ? saved.labels : 0;
+    return saved;
+  }
+  const model = Xift.newModel(seeds);
+  for (const [feature, weight] of Object.entries(saved?.weights || {})) {
+    if (typeof weight !== 'number' || !Number.isFinite(weight)) continue;
+    if (
+      feature.startsWith('a:') ||
+      feature.startsWith('d:') ||
+      (feature.startsWith('s:') && Object.hasOwn(Xift.SIGNALS, feature.slice(2)))
+    ) {
+      model.start[feature] = weight;
+    }
+  }
+  model.labels = Number.isFinite(saved?.labels) ? saved.labels : 0;
+  if (Object.keys(model.start).length) fit(model, seeds);
+  return model;
+};
+
+function sameExample(example, idHash, packed, features) {
+  if (idHash && example.h) return example.h === idHash;
+  if (packed === null || !example.v) return false;
+  return example.v === packed && (example.f || []).join() === features.join();
+}
+
+function classifyRule(rule) {
+  const raw = String(rule?.text || '').trim();
+  if (!raw) return null;
+  if (raw.startsWith('@')) return { kind: 'handle', value: normaliseHandle(raw), y: rule.y ? 1 : 0 };
+  if (/^domain:/i.test(raw)) return { kind: 'domain', value: normaliseDomain(raw), y: rule.y ? 1 : 0 };
+  return { kind: 'nl', value: raw, y: rule.y ? 1 : 0, v: rule.v || null };
+}
+
+function tasteDelta(model, vector, nlRules, seeds = Xift.SEEDS || []) {
+  if (!vector || !nlRules.length) return { hideBoost: 0, keepShield: 0 };
+  const hasFeed = (model.seenCount || 0) >= MIN_FEED_COUNT && model.seenSum?.length === vector.length;
+  const mu = hasFeed ? model.seenSum.map((x) => x / model.seenCount) : seedMean(vector.length, seeds);
+  const vc = centerNorm(vector, mu);
+  const hideFloor = hasFeed ? TASTE_HIDE_FLOOR_FEED : TASTE_HIDE_FLOOR_COLD;
+  let maxHide = -Infinity;
+  let maxKeep = -Infinity;
+  for (const rule of nlRules) {
+    if (!rule.v) continue;
+    const rv = unpackVector(rule.v);
+    if (rv.length !== vector.length) continue;
+    const sim = dot(vc, centerNorm(rv, mu));
+    if (rule.y === 1) {
+      if (sim > maxHide) maxHide = sim;
+    } else if (sim > maxKeep) {
+      maxKeep = sim;
+    }
+  }
+  const hideBoost = maxHide > -Infinity ? TASTE_SCALE * Math.max(0, maxHide - hideFloor) : 0;
+  const keepShield = maxKeep > -Infinity ? TASTE_SCALE * Math.max(0, maxKeep - TASTE_KEEP_FLOOR) : 0;
+  return { hideBoost, keepShield };
+}
+
+Xift.judge = (model, post, vector = null, ng = null, seeds = Xift.SEEDS || []) => {
+  const idHash = post.idHash || Xift.hashId(post.id);
+  const features = sparseFeatures(post);
+  const packed = vector ? Xift.packVector(vector) : null;
+
+  // 1. Explicit user verdict persists across reloads (including media-only posts via idHash).
+  const own = (model.examples || []).find((e) => sameExample(e, idHash, packed, features));
+  if (own) return { score: own.y, logit: own.y ? Infinity : -Infinity, reasons: [], mine: Boolean(own.y === 1 && own.m) };
+
+  // 2. Deterministic author/domain overrides and muted accounts.
+  const handle = normaliseHandle(post.handle);
+  const domain = normaliseDomain(post.cardDomain);
+  const parsedRules = (model.tasteRules || []).map(classifyRule).filter(Boolean);
+  const nlRules = [];
+  let hideRuleHit = null;
+  for (const r of parsedRules) {
+    if (r.kind === 'handle' && handle && r.value === handle) {
+      if (r.y === 0) return { score: 0, logit: -Infinity, reasons: [], keptByRule: true };
+      hideRuleHit = 'your taste rule';
+    } else if (r.kind === 'domain' && domainMatches(domain, r.value)) {
+      if (r.y === 0) return { score: 0, logit: -Infinity, reasons: [], keptByRule: true };
+      hideRuleHit = hideRuleHit || 'your taste rule';
+    } else if (r.kind === 'nl') {
+      nlRules.push(r);
+    }
+  }
+  if (handle && (model.mutedAuthors || []).includes(handle)) {
+    return { score: 1, logit: Infinity, reasons: ['author you muted'], muted: true };
+  }
+  if (hideRuleHit) {
+    return { score: 1, logit: Infinity, reasons: [hideRuleHit] };
+  }
+
+  // 3. Logistic regression + additive hinged NL taste rules.
+  let sum = model.bias;
+  const parts = [];
+  for (const f of features) {
+    const weight = weightOf(model, f);
+    sum += weight;
+    if (weight > 0.1) {
+      const label = f.startsWith('s:')
+        ? Xift.SIGNALS[f.slice(2)]?.label
+        : f.startsWith('d:')
+          ? 'a link domain you sifted'
+          : 'an author you sifted';
+      if (label) parts.push([label, weight]);
+    }
+  }
+
+  let textContrib = 0;
+  if (vector && model.dense?.length === vector.length) {
+    textContrib += dot(model.dense, vector);
+  }
+  if (model.ng?.length === NG_DIM) {
+    const ngVec = ng || Xift.extractNg(Xift.scoringText(post));
+    const { idxs, vals } = ngVec;
+    for (let k = 0; k < idxs.length; k++) textContrib += model.ng[idxs[k]] * vals[k];
+  }
+  sum += textContrib;
+  if (textContrib > 0.5) parts.push(['reads like slop', textContrib]);
+
+  const { hideBoost, keepShield } = tasteDelta(model, vector, nlRules, seeds);
+  sum += hideBoost - keepShield;
+  if (hideBoost > 0.5) parts.push(['matches your taste rule', hideBoost]);
+
+  parts.sort((a, b) => b[1] - a[1]);
+  const clamped = Math.max(-500, Math.min(500, sum));
+  return {
+    score: 1 / (1 + Math.exp(-clamped)),
+    logit: sum,
+    reasons: parts.slice(0, 3).map(([label]) => label),
+  };
+};
+
+Xift.train = (model, post, vector, isSlop, weight = 1, seeds = Xift.SEEDS || [], opts = {}) => {
+  const idHash = post.idHash || Xift.hashId(post.id);
+  const packed = vector ? Xift.packVector(vector) : null;
+  const ngPacked = Xift.packSparseNg(Xift.extractNg(Xift.scoringText(post)));
+  const features = sparseFeatures(post);
+  const earlier = model.examples.findIndex((e) => sameExample(e, idHash, packed, features));
+  if (earlier >= 0) model.examples.splice(earlier, 1);
+  else model.labels += 1;
+  const entry = { h: idHash, v: packed, g: ngPacked, f: features, y: isSlop ? 1 : 0, w: weight };
+  if (opts.mine) entry.m = 1;
+  model.examples.push(entry);
+  if (model.examples.length > MAX_EXAMPLES) model.examples.shift();
+  fit(model, seeds);
+};
+
+Xift.muteAuthor = (model, handle) => {
+  const clean = normaliseHandle(handle);
+  if (!clean) return false;
+  model.mutedAuthors = model.mutedAuthors || [];
+  if (model.mutedAuthors.includes(clean)) return false;
+  model.mutedAuthors.push(clean);
+  return true;
+};
+
+Xift.unmuteAuthor = (model, handle) => {
+  const clean = normaliseHandle(handle);
+  if (!clean || !model.mutedAuthors?.length) return false;
+  const next = model.mutedAuthors.filter((h) => h !== clean);
+  if (next.length === model.mutedAuthors.length) return false;
+  model.mutedAuthors = next;
+  return true;
+};
+
+Xift.exportModel = (model, settings = {}) => ({
+  format: 'xift-v3',
+  exportedAt: new Date().toISOString(),
+  settings: {
+    enabled: Boolean(settings.enabled ?? true),
+    strictness: ['calm', 'balanced', 'strict'].includes(settings.strictness) ? settings.strictness : 'balanced',
+    mode: ['collapse', 'remove'].includes(settings.mode) ? settings.mode : 'collapse',
+    scope: ['home', 'replies'].includes(settings.scope) ? settings.scope : 'home',
+  },
+  model: {
+    version: 3,
+    bias: model.bias,
+    start: pruneUnknownSignals(model.start),
+    weights: pruneUnknownSignals(model.weights),
+    dense: [...(model.dense || [])],
+    ng: [...(model.ng || [])],
+    seenSum: [...(model.seenSum || [])],
+    seenCount: model.seenCount || 0,
+    seenNgSum: model.seenNgSum || '',
+    mutedAuthors: [...(model.mutedAuthors || [])],
+    tasteRules: (model.tasteRules || []).map((r) => ({ text: r.text, y: r.y ? 1 : 0, ...(r.v ? { v: r.v } : {}) })),
+    examples: (model.examples || []).map((e) => ({
+      h: e.h || '',
+      v: e.v || null,
+      g: e.g || '',
+      f: [...(e.f || [])],
+      y: e.y ? 1 : 0,
+      w: e.w,
+      ...(e.m ? { m: 1 } : {}),
+    })),
+    labels: model.labels || 0,
+  },
+});
+
+Xift.importModel = (raw) => {
+  const data = typeof raw === 'string' ? JSON.parse(raw) : raw;
+  if (!data || typeof data !== 'object' || data.format !== 'xift-v3') {
+    throw new Error('Unrecognised file format (expected xift-v3).');
+  }
+  const m = data.model;
+  if (!m || typeof m !== 'object' || m.version !== 3) {
+    throw new Error('Unsupported Xift model version.');
+  }
+  if (!Array.isArray(m.dense) || !Array.isArray(m.ng) || !Array.isArray(m.examples)) {
+    throw new Error('Corrupt Xift model arrays.');
+  }
+  if (m.examples.length > MAX_EXAMPLES) {
+    throw new Error(`Too many examples (max ${MAX_EXAMPLES}).`);
+  }
+  if (!m.dense.every((n) => typeof n === 'number' && Number.isFinite(n))) {
+    throw new Error('Invalid dense weights.');
+  }
+  if (m.ng.length && (m.ng.length !== NG_DIM || !m.ng.every((n) => typeof n === 'number' && Number.isFinite(n)))) {
+    throw new Error('Invalid n-gram weights.');
+  }
+  const examples = m.examples.map((e) => {
+    if (!e || typeof e !== 'object' || (e.y !== 0 && e.y !== 1) || typeof e.w !== 'number' || !Number.isFinite(e.w) || e.w < 0) {
+      throw new Error('Invalid training example.');
+    }
+    if (!Array.isArray(e.f) || !e.f.every((f) => typeof f === 'string')) {
+      throw new Error('Invalid example feature list.');
+    }
+    const cleanF = e.f.filter((f) => !f.startsWith('s:') || Object.hasOwn(Xift.SIGNALS, f.slice(2)));
+    const entry = {
+      h: typeof e.h === 'string' ? e.h : '',
+      v: typeof e.v === 'string' ? e.v : null,
+      g: typeof e.g === 'string' ? e.g : '',
+      f: cleanF,
+      y: e.y,
+      w: e.w,
+    };
+    if (e.m) entry.m = 1;
+    return entry;
+  });
+  const tasteRules = (Array.isArray(m.tasteRules) ? m.tasteRules : []).map((r) => {
+    if (!r || typeof r !== 'object' || typeof r.text !== 'string' || (r.y !== 0 && r.y !== 1)) {
+      throw new Error('Invalid taste rule.');
+    }
+    return { text: r.text.trim(), y: r.y, ...(typeof r.v === 'string' && r.v ? { v: r.v } : {}) };
+  }).filter((r) => r.text);
+
+  const model = {
+    version: 3,
+    bias: typeof m.bias === 'number' && Number.isFinite(m.bias) ? m.bias : Xift.Tuning.BIAS,
+    start: pruneUnknownSignals(m.start),
+    weights: pruneUnknownSignals(m.weights),
+    dense: [...m.dense],
+    ng: [...m.ng],
+    seenSum: Array.isArray(m.seenSum) && m.seenSum.every((n) => typeof n === 'number' && Number.isFinite(n)) ? [...m.seenSum] : [],
+    seenCount: Number.isFinite(m.seenCount) && m.seenCount >= 0 ? Math.floor(m.seenCount) : 0,
+    seenNgSum: typeof m.seenNgSum === 'string' ? m.seenNgSum : '',
+    mutedAuthors: [...new Set((Array.isArray(m.mutedAuthors) ? m.mutedAuthors : []).map(normaliseHandle).filter(Boolean))],
+    tasteRules,
+    examples,
+    labels: Number.isFinite(m.labels) && m.labels >= 0 ? Math.floor(m.labels) : examples.length,
+  };
+  const s = data.settings || {};
+  const settings = {
+    enabled: typeof s.enabled === 'boolean' ? s.enabled : true,
+    strictness: ['calm', 'balanced', 'strict'].includes(s.strictness) ? s.strictness : 'balanced',
+    mode: ['collapse', 'remove'].includes(s.mode) ? s.mode : 'collapse',
+    scope: ['home', 'replies'].includes(s.scope) ? s.scope : 'home',
+  };
+  return { model, settings };
+};
+/* XIFT:ENGINE:END */
+
       const THRESHOLD_NAMES = { calm: 'Less', balanced: 'Normal', strict: 'More' };
-
-      const SIGNALS = {
-        bait: { weight: 3.5, label: 'asks for engagement' },
-        grift: { weight: 3, label: 'money or growth pitch' },
-        alarm: { weight: 2, label: 'alarm headline' },
-        hype: { weight: 2, label: 'hype phrasing' },
-        rage: { weight: 2, label: 'outrage phrasing' },
-        listicle: { weight: 1.5, label: 'listicle hook' },
-        thread: { weight: 1.5, label: 'thread hook' },
-        hashtags: { weight: 1.5, label: 'hashtag stuffing' },
-        shouting: { weight: 1.5, label: 'all caps' },
-        broetry: { weight: 1.2, label: 'one-line-per-sentence style' },
-        emoji: { weight: 1.2, label: 'emoji heavy' },
-        saved: { weight: -0.8, label: 'often bookmarked' },
-        substantive: { weight: -0.8, label: 'long and plain' },
-      };
-
-      const PATTERNS = {
-        bait: [
-          /\b(like|rt|retweet|repost|share)\b[^.!?\n]{0,25}\bif\b/i,
-          /\b(comment|reply)\b[^.!?\n]{0,20}\b(and i('|’)?ll|below|to get|for the)\b/i,
-          /\b(comment|reply)\s+["'“‘]?[A-Z]{2,}\b/,
-          /\b(drop|leave) (a|an|your)\b[^.!?\n]{0,20}\b(below|comments?)\b/i,
-          /\bfollow (me )?(for|to)\b/i,
-          /\b(bookmark|save) this\b/i,
-          /\b(who else|tag (a|someone)|agree\?|thoughts\?$|don('|’)t scroll|wait for it|you won('|’)t believe)\b/im,
-        ],
-        grift: [
-          /\$\s?\d[\d,.]*\s?k?\s*(\/|a |per )\s*(mo|month|day|week|year)\b/i,
-          /\b\d+k?\s*(mrr|arr)\b/i,
-          /\b(passive income|side hustle|make money|financial freedom|quit my (9|job)|dm me|link in (my )?bio|my (free )?(course|guide|newsletter)|free guide|airdrop|1000x|100x gem|to the moon)\b/i,
-        ],
-        alarm: [/^\s*(🚨|BREAKING\b|JUST IN\b|ALERT\b|URGENT\b|HUGE\b|WOW\b|HOLY\b)/],
-        hype: [
-          /\b(changes everything|game[- ]?changer|mind[- ]?blow|nobody('|’)?s? (is )?talking about|most people (don('|’)t|have no|won('|’)t)|you('|’)re (still )?\w+ing (it )?wrong|is (absolutely |literally )?insane|i('|’)m (speechless|shocked)|just (killed|destroyed|dropped)|rip \w+|is dead\b|it('|’)s over\b|we('|’)re so back|unreal|you need to see this|here('|’)s why|here('|’)s how|steal (this|my))\b/i,
-        ],
-        rage: [
-          /\b(disgusting|traitors?|wake up|they don('|’)t want you to know|exposed|slams?|destroys|owned|shameful|pathetic|sheep|woke)\b/i,
-        ],
-        listicle: [/^\s*\d+\s+(\w+\s+){0,3}(things|ways|tools|prompts|lessons|habits|tips|books|reasons|mistakes|sites|hacks)\b/i],
-        thread: [/🧵|\b(a thread|thread:)\s*$/im],
-      };
+      const baseModel = Xift.newModel(Xift.SEEDS);
+      let embedder = null;
+      let embedState = 'loading';
 
       const PRESETS = {
         pitch: {
@@ -677,117 +1662,123 @@
           likes: 320,
           bookmarks: 18,
           ad: false,
+          handle: 'growthguru',
+          cardDomain: '',
+          quotedText: '',
         },
         broetry: {
           text: "BREAKING: This new workflow is literally insane 🚀🔥🤯💯\n\nMost people don't see it coming.\n\nOld tools are dead.\n\nYou're doing it wrong.\n\nHere's why everything shifts today.\n\n#AI #LLM #Tech",
           likes: 140,
           bookmarks: 12,
           ad: false,
+          handle: 'aibroetry',
+          cardDomain: '',
+          quotedText: '',
+        },
+        subtle: {
+          text: 'Most founders spend six months perfecting architecture nobody asked for while one focused builder ships in a weekend and takes the whole market.',
+          likes: 88,
+          bookmarks: 6,
+          ad: false,
+          handle: 'hustledaily',
+          cardDomain: '',
+          quotedText: '',
         },
         borderline: {
           text: '7 tools that make debugging SQL queries faster.\n\nA thread 🧵',
           likes: 45,
           bookmarks: 9,
           ad: false,
+          handle: 'sqlnotes',
+          cardDomain: '',
+          quotedText: '',
         },
         plain: {
           text: 'We profiled our inference server after latency drifted from 32ms to 44ms overnight. The model forward pass stayed flat at 3.5ms. Most of the extra time came from idle connections timing out after 15 seconds and triggering a fresh handshake on every batch, plus serializing 24 float arrays as JSON on each request. Pooling connections and sending raw float bytes brought p95 back under 6ms.',
           likes: 240,
           bookmarks: 92,
           ad: false,
+          handle: 'systemseng',
+          cardDomain: '',
+          quotedText: '',
         },
       };
 
-      function wordsOf(text) {
-        return text.replace(/https?:\/\/\S+/g, ' ').match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) || [];
-      }
-
-      function detectSignals(post) {
-        const { text } = post;
-        const found = new Set();
-        const details = {};
-        for (const [name, patterns] of Object.entries(PATTERNS)) {
-          for (const p of patterns) {
-            const match = text.match(p);
-            if (match) {
-              found.add(name);
-              details[name] = `matched "${match[0].trim()}"`;
-              break;
-            }
+      function parseRuleLines(raw, y) {
+        const out = [];
+        const seen = new Set();
+        for (const line of String(raw || '').split('\n')) {
+          const text = line.trim();
+          const key = text.toLowerCase();
+          if (!text || seen.has(key)) continue;
+          seen.add(key);
+          const entry = { text, y };
+          if (embedder && !text.startsWith('@') && !/^domain:/i.test(text)) {
+            entry.v = Xift.packVector(embedder.embed(text));
           }
+          out.push(entry);
         }
-
-        const words = wordsOf(text);
-        const emoji = text.match(/\p{Extended_Pictographic}/gu)?.length || 0;
-        const hashtags = text.match(/(^|\s)#\p{L}/gu)?.length || 0;
-        const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
-        const capsWords = words.filter((w) => w.length > 1 && w === w.toUpperCase() && /\p{L}/u.test(w)).length;
-
-        if (hashtags >= 3) {
-          found.add('hashtags');
-          details.hashtags = `${hashtags} hashtags (>= 3)`;
-        }
-        if (emoji >= 4 || (words.length && emoji / words.length > 0.15)) {
-          found.add('emoji');
-          details.emoji =
-            emoji >= 4
-              ? `${emoji} emoji (>= 4)`
-              : `${emoji} emoji in ${words.length} words (> 15%)`;
-        }
-        if (words.length >= 5 && capsWords / words.length > 0.5) {
-          found.add('shouting');
-          details.shouting = `${capsWords} of ${words.length} words all-caps (> 50%)`;
-        }
-        if (lines.length >= 5 && words.length / lines.length < 9) {
-          found.add('broetry');
-          details.broetry = `${lines.length} lines, ${(words.length / lines.length).toFixed(1)} words/line (< 9)`;
-        }
-        if (post.likes >= 100 && post.bookmarks / post.likes >= 0.25) {
-          found.add('saved');
-          details.saved = `${post.bookmarks} bookmarks / ${post.likes} likes (${Math.round((post.bookmarks / post.likes) * 100)}% >= 25%)`;
-        }
-        if (words.length >= 50 && emoji <= 1 && !found.has('broetry')) {
-          found.add('substantive');
-          details.substantive = `${words.length} words (>= 50), ${emoji} emoji, not broetry`;
-        }
-
-        return {
-          signals: [...found],
-          details,
-          stats: { words: words.length, lines: lines.length, emoji, hashtags, capsWords },
-        };
+        return out;
       }
 
-      function scorePost(post) {
+      function inspectPost(post, tasteRules = []) {
         if (post.ad) {
           return {
             ad: true,
             logit: Infinity,
             score: 1,
             signals: [],
-            details: {},
             reasons: ['ad'],
-            stats: detectSignals(post).stats,
+            ngContrib: 0,
+            embContrib: 0,
+            tasteContrib: 0,
+            ngCount: 0,
+            override: '',
+            stats: textStats(post.text || ''),
           };
         }
-        const detected = detectSignals(post);
-        let sum = BIAS;
-        const parts = [];
-        for (const name of detected.signals) {
-          const weight = SIGNALS[name].weight;
-          sum += weight;
-          if (weight > 0.1) parts.push([SIGNALS[name].label, weight]);
+        const activeModel = { ...baseModel, tasteRules };
+        const scoring = Xift.scoringText(post);
+        const ng = Xift.extractNg(scoring);
+        const vec = embedder && scoring ? embedder.embed(scoring) : null;
+        const verdict = Xift.judge(activeModel, post, vec, ng, Xift.SEEDS);
+
+        const signals = Xift.detectSignals(post);
+        let sigSum = 0;
+        for (const name of signals) sigSum += Xift.SIGNALS[name].weight;
+        let ngContrib = 0;
+        if (activeModel.ng.length) {
+          for (let k = 0; k < ng.idxs.length; k++) ngContrib += activeModel.ng[ng.idxs[k]] * ng.vals[k];
         }
-        parts.sort((a, b) => b[1] - a[1]);
+        let embContrib = 0;
+        if (vec && activeModel.dense.length === vec.length) {
+          for (let i = 0; i < vec.length; i++) embContrib += activeModel.dense[i] * vec[i];
+        }
+        const isOverride = !Number.isFinite(verdict.logit);
+        const tasteContrib = isOverride ? 0 : verdict.logit - (activeModel.bias + sigSum + ngContrib + embContrib);
+
         return {
           ad: false,
-          logit: sum,
-          score: 1 / (1 + Math.exp(-sum)),
-          signals: detected.signals,
-          details: detected.details,
-          reasons: parts.slice(0, 3).map(([label]) => label),
-          stats: detected.stats,
+          logit: verdict.logit,
+          score: verdict.score,
+          signals,
+          reasons: verdict.reasons,
+          ngContrib,
+          embContrib,
+          tasteContrib,
+          ngCount: ng.idxs.length,
+          override: verdict.keptByRule ? 'Kept by taste rule' : isOverride ? 'Hidden by taste rule' : '',
+          stats: textStats(post.text || ''),
         };
+      }
+
+      function textStats(text) {
+        const words = text.replace(/https?:\/\/\S+/g, ' ').match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) || [];
+        const emoji = text.match(/\p{Extended_Pictographic}/gu)?.length || 0;
+        const hashtags = text.match(/(^|\s)#\p{L}/gu)?.length || 0;
+        const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
+        const capsWords = words.filter((w) => w.length > 1 && w === w.toUpperCase() && w !== w.toLowerCase()).length;
+        return { words: words.length, lines: lines.length, emoji, hashtags, capsWords };
       }
 
       function formatWeight(w) {
@@ -810,152 +1801,253 @@
         tbody.appendChild(tr);
       }
 
-      const postEl = document.getElementById('post-text');
-      const likesEl = document.getElementById('likes');
-      const bookmarksEl = document.getElementById('bookmarks');
-      const adEl = document.getElementById('is-ad');
-      const strictnessChoices = document.getElementById('strictness-choices');
-      const strictnessInputs = [...document.querySelectorAll('input[name="strictness"]')];
-      const presetButtons = [...document.querySelectorAll('.preset-btn')];
+      // Exposed for automated parity testing against shipped src/*.js.
+      globalThis.__xiftDemo = {
+        baseModel,
+        inspectPost,
+        parseRuleLines,
+        setEmbedder(e) {
+          embedder = e;
+          embedState = e ? 'ready' : 'offline';
+        },
+      };
 
-      const feedPreview = document.getElementById('feed-preview');
-      const feedNote = document.getElementById('feed-note');
-      const verdictBadge = document.getElementById('verdict-badge');
-      const scorePct = document.getElementById('score-pct');
-      const scoreMeta = document.getElementById('score-meta');
-      const meterFill = document.getElementById('meter-fill');
-      const meterCutoff = document.getElementById('meter-cutoff');
-      const breakdownBody = document.getElementById('breakdown-body');
-      const statsStrip = document.getElementById('stats-strip');
-      const allSignalsBody = document.getElementById('all-signals-body');
+      if (typeof document !== 'undefined' && document.getElementById('post-text')) {
+        const postEl = document.getElementById('post-text');
+        const handleEl = document.getElementById('post-handle');
+        const domainEl = document.getElementById('card-domain');
+        const quotedEl = document.getElementById('quoted-text');
+        const tasteHideEl = document.getElementById('taste-hide');
+        const tasteKeepEl = document.getElementById('taste-keep');
+        const likesEl = document.getElementById('likes');
+        const bookmarksEl = document.getElementById('bookmarks');
+        const adEl = document.getElementById('is-ad');
+        const strictnessChoices = document.getElementById('strictness-choices');
+        const strictnessInputs = [...document.querySelectorAll('input[name="strictness"]')];
+        const presetButtons = [...document.querySelectorAll('[data-preset]')];
 
-      for (const [key, def] of Object.entries(SIGNALS)) {
-        addRow(allSignalsBody, [
-          { text: key },
-          { text: def.label },
-          { text: formatWeight(def.weight), className: `num ${def.weight >= 0 ? 'pos' : 'neg'}` },
-        ]);
-      }
+        const engineStatus = document.getElementById('engine-status');
+        const engineStatusText = document.getElementById('engine-status-text');
+        const feedPreview = document.getElementById('feed-preview');
+        const feedNote = document.getElementById('feed-note');
+        const verdictBadge = document.getElementById('verdict-badge');
+        const scorePct = document.getElementById('score-pct');
+        const scoreMeta = document.getElementById('score-meta');
+        const meterFill = document.getElementById('meter-fill');
+        const meterCutoff = document.getElementById('meter-cutoff');
+        const breakdownBody = document.getElementById('breakdown-body');
+        const statsStrip = document.getElementById('stats-strip');
+        const allSignalsBody = document.getElementById('all-signals-body');
 
-      function currentStrictness() {
-        return strictnessInputs.find((input) => input.checked)?.value || 'balanced';
-      }
-
-      function updateThumb() {
-        const idx = strictnessInputs.findIndex((input) => input.checked);
-        strictnessChoices.style.setProperty('--at', String(Math.max(0, idx)));
-      }
-
-      function render() {
-        const strictness = currentStrictness();
-        const threshold = THRESHOLDS[strictness];
-        const post = {
-          text: postEl.value,
-          likes: Math.max(0, Number(likesEl.value) || 0),
-          bookmarks: Math.max(0, Number(bookmarksEl.value) || 0),
-          ad: adEl.checked,
-        };
-
-        const result = scorePost(post);
-        const hidden = result.score >= threshold;
-        const pct = result.score * 100;
-
-        feedPreview.classList.toggle('hidden-post', hidden);
-        feedPreview.classList.toggle('shown-post', !hidden);
-        if (hidden) {
-          const reasonText = result.reasons.join(', ') || 'your settings';
-          feedNote.textContent = `Sifted: ${reasonText}`;
-          verdictBadge.textContent = 'Hidden';
-        } else {
-          feedNote.textContent = 'Shown in feed (below hide threshold)';
-          verdictBadge.textContent = 'Kept';
+        for (const [key, def] of Object.entries(Xift.SIGNALS)) {
+          addRow(allSignalsBody, [
+            { text: key },
+            { text: def.label },
+            { text: formatWeight(def.weight), className: `num ${def.weight >= 0 ? 'pos' : 'neg'}` },
+          ]);
         }
 
-        scorePct.textContent = `${pct.toFixed(1)}%`;
-        scoreMeta.textContent = result.ad
-          ? 'Ads are always hidden'
-          : `Logit ${formatWeight(result.logit)} | Cutoff ${Math.round(threshold * 100)}% (${THRESHOLD_NAMES[strictness]})`;
+        function currentStrictness() {
+          return strictnessInputs.find((input) => input.checked)?.value || 'balanced';
+        }
 
-        meterFill.style.width = `${Math.max(1.5, Math.min(100, pct))}%`;
-        meterFill.classList.toggle('over', hidden);
-        meterCutoff.style.left = `${threshold * 100}%`;
+        function updateThumb() {
+          const idx = strictnessInputs.findIndex((input) => input.checked);
+          strictnessChoices.style.setProperty('--at', String(Math.max(0, idx)));
+        }
 
-        clearChildren(breakdownBody);
-        if (result.ad) {
-          addRow(breakdownBody, [
-            { text: 'Marked as Ad' },
-            { text: 'Ads bypass the score and are always hidden' },
-            { text: '100%', className: 'num pos' },
-          ]);
-        } else {
-          addRow(breakdownBody, [
-            { text: 'Base bias' },
-            { text: 'Hiding requires evidence above 0', className: 'muted' },
-            { text: formatWeight(BIAS), className: 'num muted' },
-          ]);
+        function render() {
+          const strictness = currentStrictness();
+          const threshold = Xift.THRESHOLDS[strictness];
+          const post = {
+            id: 'demo',
+            text: postEl.value,
+            handle: handleEl.value.trim().replace(/^@+/, ''),
+            cardDomain: domainEl.value.trim(),
+            quotedText: quotedEl.value,
+            cardTitle: '',
+            altText: '',
+            likes: Math.max(0, Number(likesEl.value) || 0),
+            bookmarks: Math.max(0, Number(bookmarksEl.value) || 0),
+            ad: adEl.checked,
+          };
+          const tasteRules = [...parseRuleLines(tasteHideEl.value, 1), ...parseRuleLines(tasteKeepEl.value, 0)];
+          const result = inspectPost(post, tasteRules);
+          const hidden = result.score >= threshold;
+          const pct = result.score * 100;
 
-          const sortedSignals = [...result.signals].sort(
-            (a, b) => Math.abs(SIGNALS[b].weight) - Math.abs(SIGNALS[a].weight)
-          );
-          if (!sortedSignals.length) {
+          feedPreview.classList.toggle('hidden-post', hidden);
+          feedPreview.classList.toggle('shown-post', !hidden);
+          if (hidden) {
+            const reasonText = result.reasons.join(', ') || 'your settings';
+            const prefix = post.handle ? `Sifted @${post.handle}: ` : 'Sifted: ';
+            feedNote.textContent = `${prefix}${reasonText}`;
+            verdictBadge.textContent = 'Hidden';
+          } else {
+            feedNote.textContent = result.override || 'Shown in feed (below hide threshold)';
+            verdictBadge.textContent = 'Kept';
+          }
+
+          scorePct.textContent = `${pct.toFixed(1)}%`;
+          scoreMeta.textContent = result.ad
+            ? 'Ads are always hidden'
+            : result.override
+              ? result.override
+              : `Logit ${formatWeight(result.logit)} | Cutoff ${Math.round(threshold * 100)}% (${THRESHOLD_NAMES[strictness]})`;
+
+          meterFill.style.width = `${Math.max(1.5, Math.min(100, pct))}%`;
+          meterFill.classList.toggle('over', hidden);
+          meterCutoff.style.left = `${threshold * 100}%`;
+
+          clearChildren(breakdownBody);
+          if (result.ad) {
             addRow(breakdownBody, [
-              { text: 'No writing patterns matched', className: 'muted' },
-              { text: 'In the Chrome extension, local MiniLM embeddings still score the post meaning', className: 'muted' },
-              { text: '+0.00', className: 'num muted' },
+              { text: 'Marked as Ad' },
+              { text: 'Ads bypass the score and are always hidden' },
+              { text: '100%', className: 'num pos' },
+            ]);
+          } else if (result.override) {
+            addRow(breakdownBody, [
+              { text: result.override },
+              { text: 'Exact @handle or domain: rule overrides model score' },
+              { text: `${pct.toFixed(0)}%`, className: `num ${hidden ? 'pos' : 'neg'}` },
             ]);
           } else {
+            addRow(breakdownBody, [
+              { text: 'Base bias' },
+              { text: 'Hiding requires evidence above 0', className: 'muted' },
+              { text: formatWeight(baseModel.bias), className: 'num muted' },
+            ]);
+
+            const sortedSignals = [...result.signals].sort(
+              (a, b) => Math.abs(Xift.SIGNALS[b].weight) - Math.abs(Xift.SIGNALS[a].weight)
+            );
             for (const name of sortedSignals) {
-              const def = SIGNALS[name];
+              const def = Xift.SIGNALS[name];
               addRow(breakdownBody, [
                 { text: `${def.label} (${name})` },
-                { text: result.details[name] || '', className: 'muted' },
+                { text: 'Shipped writing signal', className: 'muted' },
                 { text: formatWeight(def.weight), className: `num ${def.weight >= 0 ? 'pos' : 'neg'}` },
               ]);
             }
+
+            addRow(breakdownBody, [
+              { text: 'Hashed n-grams (Ng2k)' },
+              { text: `${result.ngCount} active word/char buckets`, className: 'muted' },
+              { text: formatWeight(result.ngContrib), className: `num ${result.ngContrib >= 0 ? 'pos' : 'neg'}` },
+            ]);
+
+            addRow(breakdownBody, [
+              { text: 'Static embedding (Potion-8M)' },
+              {
+                text:
+                  embedState === 'ready'
+                    ? '256-dim int8 WordPiece lookup (live)'
+                    : embedState === 'loading'
+                      ? 'Loading ./model/potion.bin...'
+                      : 'Unavailable on file:// (serve docs/ over HTTP)',
+                className: 'muted',
+              },
+              {
+                text: embedState === 'ready' ? formatWeight(result.embContrib) : '+0.00',
+                className: `num ${embedState === 'ready' ? (result.embContrib >= 0 ? 'pos' : 'neg') : 'muted'}`,
+              },
+            ]);
+
+            if (Math.abs(result.tasteContrib) > 1e-4) {
+              addRow(breakdownBody, [
+                { text: 'Taste rules (NL margin)' },
+                { text: 'Seed-centered hinged cosine boost / shield', className: 'muted' },
+                { text: formatWeight(result.tasteContrib), className: `num ${result.tasteContrib >= 0 ? 'pos' : 'neg'}` },
+              ]);
+            }
+
+            addRow(
+              breakdownBody,
+              [
+                { text: 'Total score: sigmoid(logit)' },
+                { text: `1 / (1 + exp(-(${result.logit.toFixed(2)})))`, className: 'muted' },
+                { text: `${pct.toFixed(1)}%`, className: 'num' },
+              ],
+              'total-row'
+            );
           }
 
-          addRow(
-            breakdownBody,
-            [
-              { text: 'Total score: sigmoid(logit)' },
-              { text: `1 / (1 + exp(-(${result.logit.toFixed(2)})))`, className: 'muted' },
-              { text: `${pct.toFixed(1)}%`, className: 'num' },
-            ],
-            'total-row'
-          );
+          const s = result.stats;
+          statsStrip.textContent = `Words: ${s.words}  |  Lines: ${s.lines}  |  Emoji: ${s.emoji}  |  Hashtags: ${s.hashtags}  |  All-caps: ${s.capsWords}  |  Ng2k buckets: ${result.ngCount}`;
         }
 
-        const s = result.stats;
-        statsStrip.textContent = `Words: ${s.words}  |  Lines: ${s.lines}  |  Emoji: ${s.emoji}  |  Hashtags: ${s.hashtags}  |  All-caps words: ${s.capsWords}`;
-      }
-
-      function applyPreset(name) {
-        const preset = PRESETS[name];
-        if (!preset) return;
-        postEl.value = preset.text;
-        likesEl.value = String(preset.likes);
-        bookmarksEl.value = String(preset.bookmarks);
-        adEl.checked = preset.ad;
-        presetButtons.forEach((btn) => btn.setAttribute('aria-pressed', String(btn.dataset.preset === name)));
-        render();
-      }
-
-      presetButtons.forEach((btn) => btn.addEventListener('click', () => applyPreset(btn.dataset.preset)));
-      [postEl, likesEl, bookmarksEl, adEl].forEach((el) =>
-        el.addEventListener('input', () => {
-          presetButtons.forEach((btn) => btn.setAttribute('aria-pressed', 'false'));
+        function applyPreset(name) {
+          const preset = PRESETS[name];
+          if (!preset) return;
+          postEl.value = preset.text;
+          handleEl.value = preset.handle || '';
+          domainEl.value = preset.cardDomain || '';
+          quotedEl.value = preset.quotedText || '';
+          likesEl.value = String(preset.likes);
+          bookmarksEl.value = String(preset.bookmarks);
+          adEl.checked = preset.ad;
+          presetButtons.forEach((btn) => btn.setAttribute('aria-pressed', String(btn.dataset.preset === name)));
           render();
-        })
-      );
-      strictnessInputs.forEach((input) =>
-        input.addEventListener('change', () => {
-          updateThumb();
-          render();
-        })
-      );
+        }
 
-      updateThumb();
-      applyPreset('pitch');
+        presetButtons.forEach((btn) => btn.addEventListener('click', () => applyPreset(btn.dataset.preset)));
+        [postEl, handleEl, domainEl, quotedEl, tasteHideEl, tasteKeepEl, likesEl, bookmarksEl, adEl].forEach((el) =>
+          el.addEventListener('input', () => {
+            if (el === postEl) presetButtons.forEach((btn) => btn.setAttribute('aria-pressed', 'false'));
+            render();
+          })
+        );
+        strictnessInputs.forEach((input) =>
+          input.addEventListener('change', () => {
+            updateThumb();
+            render();
+          })
+        );
+        document.getElementById('taste-example-btn').addEventListener('click', () => {
+          tasteHideEl.value = 'crypto giveaways and 100x memecoin shills\n@hustledaily';
+          tasteKeepEl.value = 'PyTorch kernels, inference latency, and systems engineering\ndomain:arxiv.org';
+          render();
+        });
+        document.getElementById('taste-clear-btn').addEventListener('click', () => {
+          tasteHideEl.value = '';
+          tasteKeepEl.value = '';
+          render();
+        });
+
+        updateThumb();
+        applyPreset('pitch');
+
+        // Lazy-load the 7.3 MB static Potion-8M table in the background for full extension parity.
+        if (location.protocol === 'file:') {
+          embedState = 'offline';
+          engineStatusText.textContent = 'Instant mode: 15 signals + Ng2k active (serve docs/ over HTTP for Potion-8M)';
+          render();
+        } else {
+          Promise.all([
+            fetch('./model/potion.bin').then((r) => {
+              if (!r.ok) throw new Error(`HTTP ${r.status}`);
+              return r.arrayBuffer();
+            }),
+            fetch('./model/vocab.txt').then((r) => {
+              if (!r.ok) throw new Error(`HTTP ${r.status}`);
+              return r.text();
+            }),
+          ])
+            .then(([buf, vocab]) => {
+              embedder = Xift.loadEmbedder(buf, vocab);
+              embedState = 'ready';
+              engineStatus.classList.add('live');
+              engineStatusText.textContent = 'Full v0.4 engine active: Potion-8M (256d) + Ng2k (2,048d) + 15 signals';
+              render();
+            })
+            .catch(() => {
+              embedState = 'offline';
+              engineStatusText.textContent = 'Instant mode: 15 signals + Ng2k active (Potion-8M unavailable here)';
+              render();
+            });
+        }
+      }
     </script>
   </body>
 </html>

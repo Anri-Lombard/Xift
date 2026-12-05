@@ -13,6 +13,7 @@ globalThis.Xift = globalThis.Xift || {};
   const SETTLE_MS = 220;
   const RING_MS = 180;
   const SHED_MS = 300;
+  const HOLD_CLICKS_MS = 600;
   const GRAVITY = 1900;
   const AMBER = '#e2a64f';
   const MAX_GRAINS = 700;
@@ -42,7 +43,7 @@ globalThis.Xift = globalThis.Xift || {};
       });
     };
 
-    const body = article.querySelector('div[dir="auto"]');
+    const body = article.querySelector('[data-testid="tweetText"], div[dir="auto"]');
     const lines = [];
     if (body) {
       const range = document.createRange();
@@ -121,17 +122,12 @@ globalThis.Xift = globalThis.Xift || {};
     return () => cancelAnimationFrame(handle);
   }
 
-  // The row lands under the pointer that clicked Slop, so its buttons ignore the
-  // pointer until it moves. Otherwise a double click undoes the first click.
-  function holdUntilPointerMoves(row) {
+  // A note can land under a pointer already on its way to click something, so its
+  // buttons ignore the pointer for a moment. A short timer avoids global listener leaks.
+  Xift.holdClicks = (row) => {
     row.dataset.xiftFresh = '';
-    const moved = (event) => {
-      if (!event.movementX && !event.movementY) return;
-      delete row.dataset.xiftFresh;
-      removeEventListener('pointermove', moved, true);
-    };
-    addEventListener('pointermove', moved, true);
-  }
+    setTimeout(() => delete row.dataset.xiftFresh, HOLD_CLICKS_MS);
+  };
 
   // The button leaves the post before the mask reaches it, shedding its specks.
   Xift.shedPill = (pill) => {
@@ -149,7 +145,7 @@ globalThis.Xift = globalThis.Xift || {};
     const reveal = () => {
       if (!row) return;
       row.hidden = false;
-      holdUntilPointerMoves(row);
+      Xift.holdClicks(row);
       onRowShown?.();
     };
     if (calm()) {
@@ -167,7 +163,7 @@ globalThis.Xift = globalThis.Xift || {};
       event.preventDefault();
       event.stopPropagation();
     };
-    parent.addEventListener('click', swallow, true);
+    parent?.addEventListener('click', swallow, true);
 
     const { box, grains, lastLine } = grainsFor(article);
     const layer = makeLayer(box);
@@ -175,7 +171,7 @@ globalThis.Xift = globalThis.Xift || {};
     const amberStart = lastLine
       ? { x: random(lastLine.left, lastLine.right), y: lastLine.top + lastLine.height / 2 }
       : { x: box.left + box.width / 2, y: box.top + box.height / 2 };
-    amberStart.depth = (amberStart.y - box.top) / box.height;
+    amberStart.depth = box.height ? (amberStart.y - box.top) / box.height : 0.5;
     let amberDone = !dot;
     let arcFrom = null;
     let collapsing = null;
@@ -183,11 +179,11 @@ globalThis.Xift = globalThis.Xift || {};
 
     const cleanup = () => {
       layer.canvas.remove();
-      parent.removeEventListener('click', swallow, true);
+      parent?.removeEventListener('click', swallow, true);
       release(article, collapsing);
       if (row) release(row, rowOpening);
     };
-    const released = (depth) => SWEEP_MS * depth ** (1 / SWEEP_CURVE);
+    const released = (depth) => SWEEP_MS * Math.max(0, depth) ** (1 / SWEEP_CURVE);
 
     const stop = loop((t) => {
       const progress = Math.min(1, (t / SWEEP_MS) ** SWEEP_CURVE);

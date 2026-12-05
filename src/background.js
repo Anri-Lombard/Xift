@@ -1,28 +1,35 @@
-// Service workers can't dynamically import the WASM runtime, so the model runs
-// in an offscreen page and this worker only opens it and relays requests.
-let opening = null;
+// Runs the pure-JS static embedding lookup in the service worker so every open X tab
+// shares one ~17 MB copy that Chrome reclaims automatically after 30 idle seconds.
+importScripts('embed.js');
 
-async function ensureOffscreen() {
-  // hasDocument turns true before the page has loaded, and a message sent then has
-  // no listener to reach, so a load in progress must be waited for.
-  if ((await chrome.offscreen.hasDocument()) && !opening) return;
-  opening ??= chrome.offscreen
-    .createDocument({
-      url: 'offscreen.html',
-      reasons: ['WORKERS'],
-      justification: 'Runs the local text embedding model that scores posts.',
-    })
-    .finally(() => {
-      opening = null;
+let ready = null;
+
+function loadModel() {
+  ready ??= Promise.all([
+    fetch(chrome.runtime.getURL('docs/model/potion.bin')).then((r) => {
+      if (!r.ok) throw new Error(`potion.bin HTTP ${r.status}`);
+      return r.arrayBuffer();
+    }),
+    fetch(chrome.runtime.getURL('docs/model/vocab.txt')).then((r) => {
+      if (!r.ok) throw new Error(`vocab.txt HTTP ${r.status}`);
+      return r.text();
+    }),
+  ])
+    .then(([buffer, vocabText]) => Xift.loadEmbedder(buffer, vocabText))
+    .catch((error) => {
+      ready = null;
+      throw error;
     });
-  await opening;
+  return ready;
 }
 
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
-  if (message.type !== 'embed') return false;
-  ensureOffscreen()
-    .then(() => chrome.runtime.sendMessage({ type: 'embed-run', texts: message.texts }))
-    .then(reply)
-    .catch((error) => reply({ error: String(error) }));
+  if (message?.type !== 'embed' || !Array.isArray(message.texts)) return false;
+  loadModel()
+    .then((embedder) => ({
+      vectors: message.texts.map((text) => (text ? Array.from(embedder.embed(String(text))) : null)),
+    }))
+    .catch((error) => ({ error: String(error) }))
+    .then(reply);
   return true;
 });

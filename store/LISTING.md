@@ -6,7 +6,7 @@ Xift
 
 ## Summary
 
-Hides attention-grabbing slop on your X home feed. No AI service, no cost, and it learns from your clicks.
+Hides attention-grabbing slop on your X home feed and replies. No AI service, no cost, and it learns from your clicks.
 
 ## Category
 
@@ -14,38 +14,38 @@ Workflow & Planning, or Tools if that fits better at submission.
 
 ## Description
 
-Xift hides engagement bait, hype, money pitches, outrage and ads from your X home feed, so the posts left are easier to read.
+Xift hides engagement bait, hype, money pitches, outrage and ads from your X home feed (and optionally reply threads), so the posts left are easier to read.
 
-It uses no AI service. A small language model ships inside the extension and runs in your browser, alongside plain rules that catch things like requests to comment a keyword, alarm headlines and listicle hooks.
+It uses no AI service and no WebAssembly runtime. A compact static embedding model (potion-base-8M, int8 quantized) runs directly in plain JavaScript alongside hashed n-grams and plain writing rules that catch keyword-comment bait, alarm headlines, cliches and listicle hooks.
 
-Then it learns what you count as slop:
+It adapts from Day 0 and learns from your clicks:
 
-- Hover over a post and click Slop. The post crumbles away, and Xift shows you fewer like it.
+- Add optional Taste rules in the popup: plain-English phrases ("crypto giveaways", "PyTorch systems"), `@handles`, or `domain:site.com`.
+- Hover over a post and click Slop. The post crumbles away, and Xift shows you fewer like it (with an optional one-click Mute @handle on the note).
 - Click Not slop on anything hidden by mistake.
-- Bookmarking a post counts as a keep, and liking one counts as a weaker keep.
+- Bookmarking a post counts as a keep, liking counts as a weaker keep, and X's own Not interested / Mute menu items teach Xift too.
+- Export or import your trained `.xift.json` profile anytime.
 
 Hidden posts leave a one-line note with the reason, so you can always check its work. You can also remove them completely.
 
 Your data stays yours. Xift has no servers, accounts or analytics, and nothing leaves your browser.
 
-Limits: Xift can only hide posts, so it can't make X show you better ones. It reads text, not what's in images or videos, and it works best in English. The download is about 20 MB, and it uses a few hundred MB of memory while you scroll, released after five idle minutes.
+Limits: Xift can only hide posts, so it can't make X show you better ones. It reads text, quoted posts, link cards and image alt text, not what's inside unlabelled images or videos, and it works best in English. The download is about 7 MB and uses roughly 17 MB of memory while active, released automatically after 30 idle seconds.
 
 Xift is an independent project and isn't affiliated with or endorsed by X Corp.
 
 ## Single purpose
 
-Hides low-quality posts on the X home feed, using local rules and a local model trained by the user's clicks.
+Hides low-quality posts on the X home feed and optional reply threads, using local rules, a bundled static embedding model and online learning trained by the user's clicks.
 
 ## Permission justification
 
-- **storage:** saves the user's settings, daily counts and locally trained model.
-- **offscreen:** runs the bundled language model in an offscreen page, since a service worker can't hold it in memory and it shouldn't slow down the x.com tab. The page closes itself after five idle minutes.
-- **Content script on x.com:** reads the posts on the home feed to score them, and hides the ones the user wouldn't want.
-- **wasm-unsafe-eval in the extension's content security policy:** the bundled ONNX Runtime runs the model as WebAssembly. The WASM file ships in the package.
+- **storage:** saves the user's settings, daily counts, taste rules, muted handles and locally trained model.
+- **Content script on x.com:** reads posts on the home feed (and optional reply threads) locally to score and hide slop.
 
 ## Remote code
 
-No. All code, the WebAssembly runtime and the model ship in the package. The content security policy limits the extension's pages to `connect-src 'self'`.
+No. All code and the quantized static embedding table ship in the package. The content security policy limits the extension's pages to `script-src 'self'; object-src 'self'; connect-src 'self'`.
 
 ## Data usage
 
