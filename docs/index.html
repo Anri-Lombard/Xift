@@ -3,145 +3,226 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Xift: Test any post</title>
+    <title>Xift: Local slop filter for X</title>
     <meta
       name="description"
-      content="Test any post against Xift v0.4's shipped static embeddings, hashed n-grams, writing signals, and taste rules directly in your browser."
+      content="Watch Xift v0.4 sift slop in real time using local Potion-8M embeddings, sparse n-grams, writing signals, and taste rules directly in your browser."
     />
     <style>
       :root {
         color-scheme: light dark;
-        --ink: #1c1b19;
-        --muted: #6a675f;
-        --line: #dedbd3;
-        --surface: #faf9f6;
+        --surface: #f3f4f6;
         --card: #ffffff;
-        --chosen: #e9e6de;
+        --card-sub: #f8f9fb;
+        --card-hover: #fbfcfd;
+        --ink: #111317;
+        --xift-ink: #111317;
+        --xift-bg: #ffffff;
+        --muted: #4b505a;
+        --subtle: #555b66;
+        --line: #e2e5ea;
+        --line-strong: #c8cdd6;
+        --chosen: #e8ebf0;
         --amber: #e2a64f;
-        --amber-soft: rgba(226, 166, 79, 0.18);
-        --keep: #2f7d52;
-        --keep-soft: rgba(47, 125, 82, 0.12);
-        --hide: #b85d19;
-        --hide-soft: rgba(226, 166, 79, 0.22);
+        --amber-strong: #c98627;
+        --hide-ink: #92430c;
+        --amber-soft: rgba(226, 166, 79, 0.17);
+        --amber-tint: rgba(226, 166, 79, 0.28);
+        --keep: #1b653d;
+        --keep-bar: #2b8656;
+        --keep-soft: rgba(43, 134, 86, 0.13);
+        --shadow-pane: 0 1px 2px rgba(17, 19, 23, 0.04), 0 10px 28px -16px rgba(17, 19, 23, 0.12);
+        --shadow-pop: 0 4px 16px -4px rgba(17, 19, 23, 0.14);
+        --radius-pane: 16px;
+        --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
       }
+
       @media (prefers-color-scheme: dark) {
-        :root {
-          --ink: #ecebe7;
-          --muted: #a3a097;
-          --line: #3a3936;
-          --surface: #1f1e1c;
-          --card: #262522;
-          --chosen: #35332f;
+        :root:not([data-theme='light']) {
+          --surface: #0f1012;
+          --card: #17181c;
+          --card-sub: #1e2026;
+          --card-hover: #1d1f24;
+          --ink: #f1f3f5;
+          --xift-ink: #f1f3f5;
+          --xift-bg: #17181c;
+          --muted: #a4aab5;
+          --subtle: #989fa9;
+          --line: #2a2d35;
+          --line-strong: #3f434e;
+          --chosen: #24272f;
           --amber: #e2a64f;
-          --amber-soft: rgba(226, 166, 79, 0.2);
-          --keep: #6cc592;
-          --keep-soft: rgba(108, 197, 146, 0.15);
-          --hide: #efb766;
-          --hide-soft: rgba(226, 166, 79, 0.2);
+          --amber-strong: #eab568;
+          --hide-ink: #f4c47d;
+          --amber-soft: rgba(226, 166, 79, 0.17);
+          --amber-tint: rgba(226, 166, 79, 0.29);
+          --keep: #74d39d;
+          --keep-bar: #54ba81;
+          --keep-soft: rgba(116, 211, 157, 0.15);
+          --shadow-pane: 0 1px 2px rgba(0, 0, 0, 0.4), 0 14px 32px -18px rgba(0, 0, 0, 0.65);
+          --shadow-pop: 0 8px 24px -6px rgba(0, 0, 0, 0.55);
         }
       }
+
+      :root[data-theme='dark'] {
+        color-scheme: dark;
+        --surface: #0f1012;
+        --card: #17181c;
+        --card-sub: #1e2026;
+        --card-hover: #1d1f24;
+        --ink: #f1f3f5;
+        --xift-ink: #f1f3f5;
+        --xift-bg: #17181c;
+        --muted: #a4aab5;
+        --subtle: #989fa9;
+        --line: #2a2d35;
+        --line-strong: #3f434e;
+        --chosen: #24272f;
+        --amber: #e2a64f;
+        --amber-strong: #eab568;
+        --hide-ink: #f4c47d;
+        --amber-soft: rgba(226, 166, 79, 0.17);
+        --amber-tint: rgba(226, 166, 79, 0.29);
+        --keep: #74d39d;
+        --keep-bar: #54ba81;
+        --keep-soft: rgba(116, 211, 157, 0.15);
+        --shadow-pane: 0 1px 2px rgba(0, 0, 0, 0.4), 0 14px 32px -18px rgba(0, 0, 0, 0.65);
+        --shadow-pop: 0 8px 24px -6px rgba(0, 0, 0, 0.55);
+      }
+
+      :root[data-theme='light'] {
+        color-scheme: light;
+      }
+
       * {
         box-sizing: border-box;
       }
+
+      [hidden] {
+        display: none !important;
+      }
+
+      ::selection {
+        background: var(--amber-tint);
+        color: var(--ink);
+      }
+
+      html {
+        scrollbar-color: var(--line-strong) transparent;
+        scrollbar-width: thin;
+      }
+
       body {
         margin: 0;
+        min-height: 100vh;
+        overflow-x: clip;
         background: var(--surface);
         color: var(--ink);
-        font: 15px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        font: 14.5px/1.48 var(--font-sans);
         -webkit-font-smoothing: antialiased;
+        text-rendering: optimizeLegibility;
       }
+
       a {
         color: inherit;
+        text-underline-offset: 3px;
       }
-      .wrap {
-        max-width: 780px;
+
+      button,
+      input,
+      textarea {
+        font: inherit;
+        color: inherit;
+      }
+
+      button:focus-visible,
+      a:focus-visible,
+      input:focus-visible,
+      textarea:focus-visible {
+        outline: 2px solid var(--amber);
+        outline-offset: 2px;
+      }
+
+      .shell {
+        max-width: 1180px;
         margin: 0 auto;
-        padding: 28px 20px 56px;
+        padding: 14px 20px 28px;
       }
-      header {
+
+      /* Top Bar */
+      .topbar {
         display: flex;
-        flex-wrap: wrap;
-        justify-content: space-between;
         align-items: center;
-        gap: 14px;
-        padding-bottom: 18px;
+        justify-content: space-between;
+        gap: 12px;
+        padding-bottom: 12px;
         border-bottom: 1px solid var(--line);
       }
+
       .brand {
-        display: flex;
+        display: inline-flex;
         align-items: center;
-        gap: 11px;
+        gap: 10px;
         text-decoration: none;
+        min-width: 0;
       }
-      .brand svg {
+
+      .brand-mark {
         width: 32px;
         height: 32px;
         flex: none;
-        transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+        transition: transform 200ms var(--ease-out);
       }
-      .brand:hover svg {
+
+      .brand:hover .brand-mark {
         transform: rotate(-8deg);
       }
-      .brand-text h1 {
+
+      .brand-title {
         margin: 0;
-        font-size: 18px;
-        font-weight: 600;
-        letter-spacing: -0.01em;
+        font-size: 21px;
+        font-weight: 750;
+        letter-spacing: -0.03em;
+        line-height: 1;
       }
-      .brand-text p {
-        margin: 1px 0 0;
-        font-size: 13px;
+
+      .brand-sep {
+        width: 1px;
+        height: 15px;
+        background: var(--line-strong);
+        flex: none;
+      }
+
+      .brand-tag {
+        font-size: 13.5px;
         color: var(--muted);
+        white-space: nowrap;
       }
-      .nav-links {
+
+      .top-actions {
         display: flex;
-        flex-wrap: wrap;
-        gap: 8px;
-      }
-      .pill {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        padding: 6px 12px;
-        border-radius: 999px;
-        border: 1px solid var(--line);
-        background: var(--card);
-        font-size: 13px;
-        font-weight: 500;
-        text-decoration: none;
-        transition: border-color 120ms ease-out, background-color 120ms ease-out;
-      }
-      .pill:hover {
-        border-color: var(--muted);
-      }
-      .pill.primary {
-        border-color: transparent;
-        background: var(--amber-soft);
-      }
-      .pill.primary:hover {
-        background: rgba(226, 166, 79, 0.32);
-      }
-      .intro {
-        margin: 20px 0 12px;
-        color: var(--muted);
-        font-size: 14px;
-      }
-      .intro strong {
-        color: var(--ink);
-        font-weight: 600;
-      }
-      .engine-status {
-        display: inline-flex;
         align-items: center;
         gap: 8px;
-        margin: 0 0 16px;
-        padding: 5px 11px;
+        flex: none;
+      }
+
+      .engine-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        height: 32px;
+        padding: 0 12px;
         border-radius: 999px;
         border: 1px solid var(--line);
         background: var(--card);
         font-size: 12.5px;
         color: var(--muted);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
       }
+
       .engine-dot {
         width: 7px;
         height: 7px;
@@ -149,582 +230,1760 @@
         background: var(--amber);
         flex: none;
       }
-      .engine-status.live .engine-dot {
-        background: var(--keep);
+
+      .engine-pill.live .engine-dot {
+        background: var(--keep-bar);
       }
-      .presets {
+
+      .btn-pill {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        height: 32px;
+        padding: 0 13px;
+        border-radius: 999px;
+        border: 1px solid var(--line);
+        background: var(--card);
+        font-size: 13px;
+        font-weight: 500;
+        text-decoration: none;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: border-color 120ms ease-out, background-color 120ms ease-out, transform 120ms var(--ease-out);
+      }
+
+      .btn-pill:hover {
+        border-color: var(--line-strong);
+        background: var(--card-hover);
+      }
+
+      .btn-pill:active {
+        transform: scale(0.97);
+      }
+
+      .btn-pill.primary {
+        border-color: rgba(226, 166, 79, 0.5);
+        background: var(--amber-soft);
+        color: var(--ink);
+        font-weight: 600;
+      }
+
+      .btn-pill.primary:hover {
+        background: var(--amber-tint);
+        border-color: var(--amber);
+      }
+
+      .btn-icon {
+        width: 32px;
+        height: 32px;
+        padding: 0;
+        border-radius: 999px;
+        border: 1px solid var(--line);
+        background: var(--card);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        color: var(--muted);
+        transition: color 120ms ease-out, border-color 120ms ease-out, background-color 120ms ease-out;
+      }
+
+      .btn-icon:hover {
+        color: var(--ink);
+        border-color: var(--line-strong);
+      }
+
+      .ico {
+        width: 15px;
+        height: 15px;
+        flex: none;
+        stroke: currentColor;
+        stroke-width: 1.7;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        fill: none;
+      }
+
+      /* Controls Toolbar */
+      .controls-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px 12px;
+        padding: 12px 0 14px;
+      }
+
+      .controls-left {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
         gap: 8px;
-        margin-bottom: 12px;
+        min-width: 0;
       }
-      .presets-label {
-        font-size: 13px;
-        color: var(--muted);
-        margin-right: 2px;
-      }
-      .preset-btn {
-        border: 1px solid var(--line);
-        background: var(--card);
-        color: var(--ink);
-        border-radius: 999px;
-        padding: 5px 11px;
-        font: inherit;
-        font-size: 13px;
-        cursor: pointer;
-        transition: border-color 120ms ease-out, background-color 120ms ease-out;
-      }
-      .preset-btn:hover {
-        border-color: var(--muted);
-      }
-      .preset-btn[aria-pressed='true'] {
-        border-color: var(--amber);
-        background: var(--amber-soft);
-        font-weight: 500;
-      }
-      .editor-card,
-      .result-card,
-      .info-card {
-        background: var(--card);
-        border: 1px solid var(--line);
-        border-radius: 12px;
-        padding: 16px;
-      }
-      .editor-card {
-        margin-bottom: 16px;
-      }
-      label.field-label {
-        display: block;
-        font-size: 13px;
-        font-weight: 500;
-        margin-bottom: 8px;
-      }
-      textarea,
-      .text-input {
-        width: 100%;
-        padding: 10px 12px;
-        border: 1px solid var(--line);
-        border-radius: 8px;
-        background: var(--surface);
-        color: var(--ink);
-        font: 14.5px/1.48 inherit;
-      }
-      textarea {
-        min-height: 112px;
-        resize: vertical;
-      }
-      textarea.compact {
-        min-height: 62px;
-        font-size: 13.5px;
-      }
-      textarea:focus,
-      .text-input:focus {
-        outline: 2px solid var(--amber);
-        outline-offset: 1px;
-        border-color: transparent;
-      }
-      .controls-row {
+
+      .controls-right {
         display: flex;
         flex-wrap: wrap;
-        justify-content: space-between;
-        align-items: flex-end;
-        gap: 14px;
-        margin-top: 14px;
+        align-items: center;
+        gap: 8px;
       }
-      .strictness-group {
-        min-width: 240px;
-      }
-      .sub-label {
-        display: block;
-        font-size: 12px;
-        color: var(--muted);
-        margin-bottom: 6px;
-      }
+
       .choices {
         --count: 3;
         --at: 1;
         position: relative;
-        display: flex;
-        padding: 2px;
-        border-radius: 9px;
+        display: inline-flex;
+        padding: 3px;
+        border-radius: 10px;
         background: var(--chosen);
+        flex: none;
       }
+
       .choices::before {
         content: '';
         position: absolute;
-        top: 2px;
-        bottom: 2px;
-        left: 2px;
-        width: calc((100% - 4px) / var(--count));
-        border-radius: 7px;
+        top: 3px;
+        bottom: 3px;
+        left: 3px;
+        width: calc((100% - 6px) / var(--count));
+        border-radius: 8px;
         background: var(--card);
-        box-shadow: 0 0 0 1px var(--line);
+        box-shadow: 0 1px 2px rgba(17, 19, 23, 0.08), 0 0 0 1px var(--line);
         transform: translateX(calc(100% * var(--at)));
-        transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+        transition: transform 200ms var(--ease-out);
       }
+
       .choices label {
         position: relative;
-        flex: 1;
-        padding: 5px 8px;
-        border-radius: 7px;
+        min-width: 66px;
+        padding: 5px 11px;
+        border-radius: 8px;
         color: var(--muted);
         font-size: 13px;
+        font-weight: 500;
         text-align: center;
         cursor: pointer;
         user-select: none;
+        white-space: nowrap;
+        transition: color 120ms ease-out;
       }
+
       .choices input {
         position: absolute;
         opacity: 0;
+        pointer-events: none;
       }
+
       .choices label:has(input:checked) {
         color: var(--ink);
-        font-weight: 500;
+        font-weight: 600;
       }
-      .meta-inputs {
+
+      .choices label:has(input:focus-visible) {
+        outline: 2px solid var(--amber);
+        outline-offset: -2px;
+      }
+
+      .ctrl-sep {
+        width: 1px;
+        height: 20px;
+        background: var(--line-strong);
+        flex: none;
+      }
+
+      .chips-row {
         display: flex;
         flex-wrap: wrap;
-        align-items: flex-end;
-        gap: 10px;
-      }
-      .num-field {
-        display: flex;
-        flex-direction: column;
-        gap: 4px;
-      }
-      .num-field span {
-        font-size: 12px;
-        color: var(--muted);
-      }
-      .num-field input {
-        width: 88px;
-        padding: 6px 8px;
-        border: 1px solid var(--line);
-        border-radius: 7px;
-        background: var(--surface);
-        color: var(--ink);
-        font: 13px inherit;
-        font-variant-numeric: tabular-nums;
-      }
-      .ad-toggle {
-        display: inline-flex;
         align-items: center;
         gap: 6px;
-        height: 31px;
-        padding: 0 2px;
-        font-size: 13px;
-        color: var(--muted);
-        cursor: pointer;
       }
-      .sub-details {
-        margin-top: 14px;
-        padding-top: 12px;
-        border-top: 1px solid var(--line);
-      }
-      .sub-details summary {
-        font-size: 13px;
-        font-weight: 500;
-        color: var(--muted);
-        cursor: pointer;
-      }
-      .sub-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-        gap: 10px;
-        margin-top: 10px;
-      }
-      .field-col {
-        display: flex;
-        flex-direction: column;
-        gap: 4px;
-      }
-      .field-col span {
-        font-size: 12px;
-        color: var(--muted);
-      }
-      .taste-bar {
-        display: flex;
-        flex-wrap: wrap;
+
+      .taste-chip {
+        display: inline-flex;
         align-items: center;
-        gap: 8px;
-        margin-top: 10px;
-      }
-      .result-card {
-        margin-bottom: 16px;
-      }
-      .feed-preview {
-        display: flex;
-        align-items: center;
-        gap: 9px;
-        padding: 9px 12px;
-        border-radius: 8px;
-        border: 1px solid var(--line);
-        background: var(--surface);
-        font-size: 13px;
-        margin-bottom: 16px;
-      }
-      .feed-preview.hidden-post {
-        border-color: rgba(226, 166, 79, 0.55);
-        background: var(--hide-soft);
-      }
-      .feed-preview.shown-post {
-        border-color: rgba(47, 125, 82, 0.35);
-        background: var(--keep-soft);
-      }
-      .dot {
-        width: 8px;
-        height: 8px;
-        border-radius: 50%;
-        flex: none;
-        background: var(--keep);
-      }
-      .feed-preview.hidden-post .dot {
-        background: var(--amber);
-      }
-      .feed-note {
-        flex: 1;
-        min-width: 0;
-        font-weight: 500;
-      }
-      .verdict-badge {
-        font-size: 12px;
-        font-weight: 600;
-        padding: 2px 8px;
+        gap: 5px;
+        height: 30px;
+        padding: 0 11px;
         border-radius: 999px;
+        border: 1px solid var(--line);
         background: var(--card);
-        border: 1px solid var(--line);
-        font-variant-numeric: tabular-nums;
-      }
-      .meter-header {
-        display: flex;
-        justify-content: space-between;
-        align-items: baseline;
-        gap: 10px;
-        margin-bottom: 8px;
-      }
-      .score-readout {
-        font-size: 26px;
-        font-weight: 650;
-        letter-spacing: -0.02em;
-        font-variant-numeric: tabular-nums;
-      }
-      .score-meta {
-        font-size: 13px;
         color: var(--muted);
-        font-variant-numeric: tabular-nums;
-      }
-      .meter-track {
-        position: relative;
-        height: 10px;
-        border-radius: 999px;
-        background: var(--chosen);
-        overflow: visible;
-        margin-bottom: 18px;
-      }
-      .meter-fill {
-        height: 100%;
-        border-radius: 999px;
-        background: var(--keep);
-        transition: width 160ms ease-out, background-color 160ms ease-out;
-      }
-      .meter-fill.over {
-        background: var(--amber);
-      }
-      .meter-cutoff {
-        position: absolute;
-        top: -4px;
-        bottom: -4px;
-        width: 2px;
-        background: var(--ink);
-        border-radius: 1px;
-        transition: left 160ms ease-out;
-      }
-      table {
-        width: 100%;
-        border-collapse: collapse;
-        font-size: 13.5px;
-      }
-      th,
-      td {
-        text-align: left;
-        padding: 7px 6px;
-        border-bottom: 1px solid var(--line);
-        vertical-align: top;
-      }
-      th {
-        font-size: 12px;
-        font-weight: 600;
-        color: var(--muted);
-      }
-      tr:last-child td {
-        border-bottom: 0;
-      }
-      .num {
-        text-align: right;
-        font-variant-numeric: tabular-nums;
+        font-size: 12.5px;
+        font-weight: 500;
+        cursor: pointer;
         white-space: nowrap;
+        transition: border-color 120ms ease-out, background-color 120ms ease-out, color 120ms ease-out, transform 120ms var(--ease-out);
       }
-      .pos {
-        color: var(--hide);
+
+      .taste-chip:hover {
+        color: var(--ink);
+        border-color: var(--line-strong);
+      }
+
+      .taste-chip:active {
+        transform: scale(0.96);
+      }
+
+      .taste-chip[aria-pressed='true'][data-kind='hide'] {
+        border-color: var(--amber);
+        background: var(--amber-soft);
+        color: var(--hide-ink);
         font-weight: 600;
       }
-      .neg {
+
+      .taste-chip[aria-pressed='true'][data-kind='keep'] {
+        border-color: var(--keep-bar);
+        background: var(--keep-soft);
         color: var(--keep);
         font-weight: 600;
       }
-      .muted {
+
+      .taste-chip.custom-chip {
+        padding-right: 8px;
+      }
+
+      .chip-x {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        opacity: 0.72;
+      }
+
+      .taste-chip:hover .chip-x {
+        opacity: 1;
+      }
+
+      .rule-add-wrap {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        flex: none;
+      }
+
+      .rule-inline {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        height: 30px;
+        padding: 2px 3px 2px 4px;
+        border-radius: 999px;
+        border: 1px solid var(--amber);
+        background: var(--card);
+        box-shadow: var(--shadow-pop);
+      }
+
+      .rule-mode-btn {
+        height: 24px;
+        padding: 0 9px;
+        border-radius: 999px;
+        border: 0;
+        background: var(--amber-soft);
+        color: var(--hide-ink);
+        font-size: 11.5px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+
+      .rule-mode-btn[data-y='0'] {
+        background: var(--keep-soft);
+        color: var(--keep);
+      }
+
+      .rule-inline input {
+        width: 146px;
+        border: 0;
+        background: transparent;
+        font-size: 12.5px;
+        padding: 0 5px;
+        caret-color: var(--amber);
+      }
+
+      .rule-inline input:focus {
+        outline: none;
+      }
+
+      .rule-inline input::placeholder {
+        color: var(--subtle);
+      }
+
+      .rule-submit {
+        height: 24px;
+        padding: 0 10px;
+        border-radius: 999px;
+        border: 0;
+        background: var(--ink);
+        color: var(--card);
+        font-size: 11.5px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+
+      .btn-quiet {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        height: 30px;
+        padding: 0 11px;
+        border-radius: 999px;
+        border: 1px solid var(--line);
+        background: var(--card);
+        color: var(--ink);
+        font-size: 12.5px;
+        font-weight: 500;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: border-color 120ms ease-out, background-color 120ms ease-out, transform 120ms var(--ease-out);
+      }
+
+      .btn-quiet:hover {
+        border-color: var(--amber);
+        background: var(--amber-soft);
+      }
+
+      .btn-quiet:active {
+        transform: scale(0.96);
+      }
+
+      .btn-quiet.ghost {
+        background: transparent;
         color: var(--muted);
       }
-      .total-row td {
-        font-weight: 600;
-        border-top: 1px solid var(--line);
-        padding-top: 9px;
+
+      .btn-quiet.ghost:hover {
+        color: var(--ink);
+        background: var(--card);
+        border-color: var(--line-strong);
       }
-      .stats-strip {
+
+      .telemetry-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 30px;
+        padding: 0 12px;
+        border-radius: 999px;
+        background: var(--chosen);
+        color: var(--muted);
+        font-size: 12px;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+        transition: background-color 220ms ease-out, color 220ms ease-out;
+      }
+
+      .telemetry-pill.flash {
+        background: var(--amber-soft);
+        color: var(--hide-ink);
+      }
+
+      .telemetry-pill strong {
+        color: var(--ink);
+        font-weight: 600;
+      }
+
+      /* Mobile Switcher */
+      .mobile-tabs {
+        display: none;
+        margin-bottom: 10px;
+      }
+
+      .mobile-tabs .choices {
+        --count: 2;
+        width: 100%;
+      }
+
+      .mobile-tabs .choices label {
+        flex: 1;
+      }
+
+      /* Main 2-Column Stage */
+      .stage {
+        display: grid;
+        grid-template-columns: minmax(0, 1.18fr) minmax(350px, 0.86fr);
+        gap: 20px;
+        align-items: start;
+      }
+
+      .pane {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: var(--radius-pane);
+        box-shadow: var(--shadow-pane);
+        overflow: hidden;
+      }
+
+      .pane-head {
         display: flex;
-        flex-wrap: wrap;
-        gap: 12px;
-        margin-top: 12px;
-        padding-top: 12px;
-        border-top: 1px solid var(--line);
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 12px 16px;
+        border-bottom: 1px solid var(--line);
+        background: var(--card-sub);
+      }
+
+      .pane-title-group {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+      }
+
+      .pane-title {
+        margin: 0;
+        font-size: 15.5px;
+        font-weight: 650;
+        letter-spacing: -0.015em;
+        line-height: 1.2;
+      }
+
+      .pane-count {
         font-size: 12.5px;
         color: var(--muted);
         font-variant-numeric: tabular-nums;
       }
-      .info-card {
-        margin-bottom: 16px;
-        font-size: 14px;
+
+      .pane-hint {
+        font-size: 12px;
+        color: var(--subtle);
       }
-      .info-card h2 {
-        margin: 0 0 8px;
-        font-size: 15px;
-        font-weight: 600;
+
+      /* Feed Slots & Authentic X Cards */
+      .feed-list {
+        display: flex;
+        flex-direction: column;
       }
-      .info-card p {
-        margin: 0 0 10px;
+
+      .feed-slot {
+        border-bottom: 1px solid var(--line);
+        transition: background-color 140ms ease-out;
+      }
+
+      .feed-slot:last-child {
+        border-bottom: 0;
+      }
+
+      .feed-slot.is-selected {
+        background: rgba(226, 166, 79, 0.06);
+        box-shadow: inset 0 0 0 1.5px rgba(226, 166, 79, 0.58);
+      }
+
+      .feed-slot:last-child.is-selected {
+        border-bottom-left-radius: calc(var(--radius-pane) - 1px);
+        border-bottom-right-radius: calc(var(--radius-pane) - 1px);
+      }
+
+      /* Authentic Xift Sifted Row (ported from src/content.css) */
+      .xift-grain {
+        position: fixed;
+        z-index: 9999;
+        pointer-events: none;
+      }
+
+      .xift-row {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        min-height: 40px;
+        padding: 6px 12px 6px 16px;
+        color: var(--ink);
+        font-size: 13px;
+        line-height: 1.3;
+        cursor: pointer;
+        transition: background-color 120ms ease-out;
+      }
+
+      .xift-row:hover {
+        background: var(--card-sub);
+      }
+
+      .xift-dot {
+        flex: none;
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--amber);
+      }
+
+      .xift-dot-waiting {
+        transform: scale(0);
+      }
+
+      .xift-dot-caught {
+        animation: xift-catch 320ms var(--ease-out);
+      }
+
+      .xift-note {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
         color: var(--muted);
+        text-overflow: ellipsis;
+        white-space: nowrap;
       }
-      .info-card p:last-child {
-        margin-bottom: 0;
+
+      .row-score {
+        flex: none;
+        font-size: 11.5px;
+        font-weight: 600;
+        line-height: 1.2;
+        font-variant-numeric: tabular-nums;
+        color: var(--hide-ink);
+        background: var(--amber-soft);
+        padding: 4px 9px;
+        border-radius: 999px;
       }
-      .info-card code {
-        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+
+      .xift-row button {
+        height: 28px;
+        padding: 0 10px;
+        border: 0;
+        border-radius: 14px;
+        background: transparent;
+        color: var(--muted);
         font-size: 12.5px;
-        padding: 1px 5px;
-        border-radius: 4px;
-        background: var(--surface);
-        border: 1px solid var(--line);
+        font-weight: 500;
+        white-space: nowrap;
+        cursor: pointer;
+        transition: background-color 120ms ease-out, color 120ms ease-out, transform 120ms var(--ease-out);
+      }
+
+      .xift-row:hover button,
+      .xift-row button:focus-visible {
         color: var(--ink);
       }
-      details.panel {
-        background: var(--card);
-        border: 1px solid var(--line);
-        border-radius: 12px;
-        padding: 12px 16px;
-        margin-bottom: 16px;
+
+      .xift-row:not([data-xift-fresh]) button:hover {
+        background: var(--chosen);
       }
-      details.panel summary {
-        font-size: 14px;
-        font-weight: 600;
+
+      .xift-row:not([data-xift-fresh]) .xift-keep:hover {
+        background: var(--amber-tint);
+        color: var(--ink);
+      }
+
+      .xift-row button:active {
+        transform: scale(0.94);
+      }
+
+      /* Post Card */
+      article.x-post {
+        position: relative;
+        display: flex;
+        gap: 12px;
+        padding: 13px 16px 11px;
         cursor: pointer;
       }
-      details.panel[open] summary {
+
+      article.x-post[data-xift-hidden] {
+        display: none;
+      }
+
+      .avatar {
+        width: 38px;
+        height: 38px;
+        border-radius: 50%;
+        flex: none;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 12.5px;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+        color: #ffffff;
+        user-select: none;
+      }
+
+      .post-main {
+        flex: 1;
+        min-width: 0;
+      }
+
+      .post-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 5px;
+      }
+
+      .post-author {
+        display: flex;
+        align-items: baseline;
+        gap: 5px;
+        min-width: 0;
+        flex-wrap: wrap;
+      }
+
+      .post-name {
+        font-weight: 650;
+        font-size: 14px;
+        color: var(--ink);
+        white-space: nowrap;
+      }
+
+      .post-handle {
+        font-size: 13px;
+        color: var(--muted);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .post-head-right {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        flex: none;
+      }
+
+      .score-chip {
+        display: inline-flex;
+        align-items: center;
+        padding: 4px 9px;
+        border-radius: 999px;
+        font-size: 11.5px;
+        font-weight: 600;
+        line-height: 1.2;
+        font-variant-numeric: tabular-nums;
+        background: var(--keep-soft);
+        color: var(--keep);
+      }
+
+      .score-chip.mid {
+        background: var(--chosen);
+        color: var(--muted);
+      }
+
+      .score-chip.hot {
+        background: var(--amber-soft);
+        color: var(--hide-ink);
+      }
+
+      /* Authentic Xift Slop Sieve Pill (from src/content.css) */
+      .xift-mark {
+        height: 28px;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        color: var(--ink);
+        font-size: 12.5px;
+        font-weight: 600;
+        white-space: nowrap;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 0 11px 0 8px;
+        background: var(--card-sub);
+        opacity: 0.82;
+        transition:
+          opacity 120ms ease-out,
+          transform 160ms var(--ease-out),
+          background-color 120ms ease-out,
+          border-color 120ms ease-out;
+      }
+
+      article.x-post:hover .xift-mark,
+      .xift-mark:focus-visible {
+        opacity: 1;
+        border-color: var(--line-strong);
+      }
+
+      .xift-mark:hover {
+        background: var(--amber-tint);
+        border-color: var(--amber);
+      }
+
+      .xift-mark:active {
+        transform: scale(0.94);
+      }
+
+      .xift-mark svg {
+        flex: none;
+        width: 15px;
+        height: 15px;
+        overflow: visible;
+      }
+
+      .xift-mark .xift-leg {
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+      }
+
+      .xift-mark .xift-speck {
+        fill: currentColor;
+      }
+
+      .xift-mark .xift-speck:last-child {
+        fill: var(--amber);
+      }
+
+      .xift-mark-shed {
+        z-index: 9999;
+        pointer-events: none;
+        animation: xift-shed 300ms ease-in forwards;
+      }
+
+      .xift-mark-shed .xift-speck {
+        animation: xift-speck-fall 260ms ease-in forwards;
+      }
+
+      .xift-mark:hover .xift-speck {
+        animation: xift-drip 640ms ease-in 1;
+      }
+
+      .xift-mark:hover .xift-speck:nth-last-child(2) {
+        animation-delay: 70ms;
+      }
+
+      .xift-mark:hover .xift-speck:last-child {
+        animation-delay: 140ms;
+      }
+
+      @keyframes xift-shed {
+        0%,
+        45% {
+          opacity: 1;
+          transform: none;
+        }
+        100% {
+          opacity: 0;
+          transform: scale(0.9);
+        }
+      }
+
+      @keyframes xift-speck-fall {
+        100% {
+          opacity: 0;
+          transform: translateY(14px);
+        }
+      }
+
+      @keyframes xift-drip {
+        50% {
+          opacity: 0;
+          transform: translateY(6px);
+        }
+        51% {
+          opacity: 0;
+          transform: translateY(-3px);
+        }
+        100% {
+          opacity: 1;
+          transform: none;
+        }
+      }
+
+      @keyframes xift-catch {
+        0% {
+          transform: scale(0.3);
+        }
+        55% {
+          transform: scale(1.5);
+        }
+        100% {
+          transform: scale(1);
+        }
+      }
+
+      .post-body {
+        font-size: 14.5px;
+        line-height: 1.48;
+        color: var(--ink);
+        white-space: pre-line;
+        word-break: break-word;
+      }
+
+      .quote-box {
+        margin-top: 10px;
+        padding: 10px 12px;
+        border: 1px solid var(--line);
+        border-radius: 11px;
+        background: var(--card-sub);
+        font-size: 13px;
+        line-height: 1.42;
+      }
+
+      .quote-head {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin-bottom: 4px;
+        font-size: 12px;
+        color: var(--muted);
+      }
+
+      .quote-dot {
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        background: var(--chosen);
+        color: var(--ink);
+        font-size: 9px;
+        font-weight: 700;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .link-card {
+        margin-top: 10px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 12px;
+        border: 1px solid var(--line);
+        border-radius: 11px;
+        background: var(--card-sub);
+      }
+
+      .link-card-ico {
+        width: 34px;
+        height: 34px;
+        border-radius: 8px;
+        background: var(--chosen);
+        color: var(--muted);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex: none;
+      }
+
+      .link-card-meta {
+        min-width: 0;
+      }
+
+      .link-domain {
+        font-size: 12px;
+        color: var(--muted);
+      }
+
+      .link-title {
+        font-size: 13px;
+        font-weight: 550;
+        color: var(--ink);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .post-metrics {
+        display: flex;
+        align-items: center;
+        gap: 20px;
+        margin-top: 10px;
+        color: var(--subtle);
+        font-size: 12px;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .metric {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+      }
+
+      .metric.saved-hi {
+        color: var(--keep);
+        font-weight: 600;
+      }
+
+      .metric svg {
+        width: 14px;
+        height: 14px;
+        stroke: currentColor;
+        stroke-width: 1.65;
+        fill: none;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+
+      /* Right Sticky Inspector + Composer Pane */
+      .inspector-pane {
+        position: sticky;
+        top: 14px;
+      }
+
+      .inspector-body {
+        padding: 14px 16px 14px;
+      }
+
+      .insp-target {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
         margin-bottom: 10px;
       }
+
+      .insp-who {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+      }
+
+      .insp-who-label {
+        font-size: 14px;
+        font-weight: 650;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .verdict-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 11px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 600;
+        line-height: 1.15;
+        background: var(--keep-soft);
+        color: var(--keep);
+      }
+
+      .verdict-pill.sifted {
+        background: var(--amber-soft);
+        color: var(--hide-ink);
+      }
+
+      .verdict-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: currentColor;
+      }
+
+      .insp-speed {
+        font-size: 12px;
+        color: var(--subtle);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+
+      /* Precision Semi-Circular Gauge */
+      .gauge-box {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 2px 0 6px;
+      }
+
+      .gauge-svg {
+        width: 224px;
+        height: 122px;
+        overflow: visible;
+      }
+
+      .gauge-track {
+        fill: none;
+        stroke: var(--chosen);
+        stroke-width: 12;
+        stroke-linecap: round;
+      }
+
+      .gauge-fill {
+        fill: none;
+        stroke: var(--keep-bar);
+        stroke-width: 12;
+        stroke-linecap: round;
+        transition: stroke-dashoffset 220ms var(--ease-out), stroke 180ms ease-out;
+      }
+
+      .gauge-fill.over {
+        stroke: var(--amber);
+      }
+
+      .gauge-tick {
+        stroke: var(--ink);
+        stroke-width: 2.5;
+        stroke-linecap: round;
+        transition: transform 220ms var(--ease-out);
+        transform-origin: 110px 106px;
+      }
+
+      .gauge-pct {
+        font-size: 29px;
+        font-weight: 700;
+        letter-spacing: -0.03em;
+        fill: var(--ink);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .gauge-sub {
+        font-size: 11.5px;
+        fill: var(--muted);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .gauge-edge {
+        font-size: 10.5px;
+        fill: var(--subtle);
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* Diverging Feature Bars */
+      .bars-wrap {
+        margin-top: 6px;
+        padding-top: 10px;
+        border-top: 1px solid var(--line);
+      }
+
+      .bars-axis-head {
+        display: grid;
+        grid-template-columns: 128px 1fr 48px;
+        gap: 8px;
+        align-items: center;
+        margin-bottom: 8px;
+        font-size: 11.5px;
+        font-weight: 600;
+        color: var(--subtle);
+      }
+
+      .axis-poles {
+        display: flex;
+        justify-content: space-between;
+        padding: 0 2px;
+      }
+
+      .pole-keep {
+        color: var(--keep);
+      }
+
+      .pole-slop {
+        color: var(--hide-ink);
+      }
+
+      .bars-list {
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+      }
+
+      .bar-row {
+        display: grid;
+        grid-template-columns: 128px 1fr 48px;
+        gap: 8px;
+        align-items: center;
+        font-size: 12.5px;
+      }
+
+      .bar-label {
+        color: var(--muted);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .bar-label.strong {
+        color: var(--ink);
+        font-weight: 500;
+      }
+
+      .bar-track {
+        position: relative;
+        height: 12px;
+        border-radius: 6px;
+        background: var(--card-sub);
+        border: 1px solid var(--line);
+        overflow: hidden;
+      }
+
+      .bar-zero {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: 50%;
+        width: 1px;
+        background: var(--line-strong);
+      }
+
+      .bar-seg {
+        position: absolute;
+        top: 2px;
+        bottom: 2px;
+        border-radius: 3px;
+        transition: width 180ms var(--ease-out);
+      }
+
+      .bar-seg.pos {
+        left: 50%;
+        background: var(--amber);
+      }
+
+      .bar-seg.neg {
+        right: 50%;
+        background: var(--keep-bar);
+      }
+
+      .bar-seg.neutral {
+        background: var(--line-strong);
+      }
+
+      .bar-val {
+        text-align: right;
+        font-size: 12px;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+        color: var(--muted);
+      }
+
+      .bar-val.pos {
+        color: var(--hide-ink);
+      }
+
+      .bar-val.neg {
+        color: var(--keep);
+      }
+
+      .override-banner {
+        padding: 10px 12px;
+        border-radius: 10px;
+        border: 1px solid var(--line);
+        background: var(--card-sub);
+        font-size: 12.5px;
+        color: var(--ink);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      .override-banner.hot {
+        border-color: rgba(226, 166, 79, 0.5);
+        background: var(--amber-soft);
+        color: var(--hide-ink);
+      }
+
+      .override-banner.safe {
+        border-color: rgba(43, 134, 86, 0.35);
+        background: var(--keep-soft);
+        color: var(--keep);
+      }
+
+      .insp-stats {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 12px;
+        margin-top: 10px;
+        padding-top: 9px;
+        border-top: 1px solid var(--line);
+        font-size: 12px;
+        color: var(--subtle);
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* X-Style Composer Section */
+      .composer-section {
+        border-top: 1px solid var(--line);
+        background: var(--card-sub);
+        padding: 14px 16px 15px;
+      }
+
+      .composer-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 10px;
+      }
+
+      .composer-title {
+        margin: 0;
+        font-size: 13.5px;
+        font-weight: 650;
+        color: var(--ink);
+      }
+
+      .composer-top-btns {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .mini-link {
+        border: 0;
+        background: transparent;
+        padding: 3px 8px;
+        border-radius: 6px;
+        font-size: 12px;
+        color: var(--muted);
+        cursor: pointer;
+      }
+
+      .mini-link:hover {
+        color: var(--ink);
+        background: var(--chosen);
+      }
+
+      .composer-card {
+        position: relative;
+        display: flex;
+        gap: 10px;
+        padding: 11px 13px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--card);
+        transition: border-color 140ms ease-out;
+      }
+
+      .composer-card:focus-within {
+        border-color: var(--amber);
+      }
+
+      .composer-card[data-xift-hidden] {
+        display: none;
+      }
+
+      .composer-avatar {
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        flex: none;
+        background: var(--chosen);
+        color: var(--muted);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 11px;
+        font-weight: 700;
+      }
+
+      .composer-field {
+        flex: 1;
+        min-width: 0;
+      }
+
+      .composer-textarea {
+        width: 100%;
+        min-height: 66px;
+        max-height: 180px;
+        border: 0;
+        padding: 0;
+        resize: vertical;
+        background: transparent;
+        color: var(--ink);
+        font: 14px/1.45 var(--font-sans);
+        caret-color: var(--amber);
+      }
+
+      .composer-textarea:focus {
+        outline: none;
+      }
+
+      .composer-textarea::placeholder {
+        color: var(--subtle);
+      }
+
+      .composer-crumble-mirror {
+        display: none;
+        font-size: 14px;
+        line-height: 1.45;
+        color: var(--ink);
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+
+      .composer-card.crumbling .composer-textarea {
+        display: none;
+      }
+
+      .composer-card.crumbling .composer-crumble-mirror {
+        display: block;
+      }
+
+      .composer-row-wrap .xift-row {
+        padding: 8px 12px;
+        border: 1px solid rgba(226, 166, 79, 0.45);
+        border-radius: 10px;
+        background: var(--amber-soft);
+      }
+
+      .context-drawer {
+        margin-top: 9px;
+        padding: 11px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: var(--card);
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 9px;
+      }
+
+      .ctx-field {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+
+      .ctx-field.full {
+        grid-column: 1 / -1;
+      }
+
+      .ctx-field span {
+        font-size: 11.5px;
+        color: var(--muted);
+      }
+
+      .ctx-field input[type='text'],
+      .ctx-field input[type='number'] {
+        width: 100%;
+        height: 30px;
+        padding: 0 9px;
+        border: 1px solid var(--line);
+        border-radius: 7px;
+        background: var(--card-sub);
+        font-size: 12.5px;
+        font-variant-numeric: tabular-nums;
+        caret-color: var(--amber);
+      }
+
+      .ctx-ad {
+        grid-column: 1 / -1;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 12.5px;
+        color: var(--muted);
+        cursor: pointer;
+      }
+
+      .composer-foot {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-top: 10px;
+      }
+
+      .ctx-toggle {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        height: 30px;
+        padding: 0 11px;
+        border-radius: 999px;
+        border: 1px solid var(--line);
+        background: var(--card);
+        color: var(--muted);
+        font-size: 12px;
+        font-weight: 500;
+        cursor: pointer;
+      }
+
+      .ctx-toggle:hover,
+      .ctx-toggle[aria-expanded='true'] {
+        color: var(--ink);
+        border-color: var(--line-strong);
+      }
+
+      .btn-sift-test {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 30px;
+        padding: 0 13px 0 10px;
+        border-radius: 999px;
+        border: 1px solid rgba(226, 166, 79, 0.55);
+        background: var(--amber-soft);
+        color: var(--ink);
+        font-size: 12.5px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background-color 120ms ease-out, border-color 120ms ease-out, transform 120ms var(--ease-out);
+      }
+
+      .btn-sift-test:hover:not(:disabled) {
+        background: var(--amber-tint);
+        border-color: var(--amber);
+      }
+
+      .btn-sift-test:active:not(:disabled) {
+        transform: scale(0.96);
+      }
+
+      .btn-sift-test:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+
+      /* Minimal 1-Line Footer */
       footer {
-        margin-top: 24px;
-        padding-top: 16px;
+        margin-top: 20px;
+        padding-top: 14px;
         border-top: 1px solid var(--line);
         display: flex;
         flex-wrap: wrap;
+        align-items: center;
         justify-content: space-between;
-        gap: 10px;
-        font-size: 13px;
+        gap: 8px 16px;
+        font-size: 12.5px;
         color: var(--muted);
       }
+
+      .foot-links {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 14px;
+      }
+
+      .foot-links a {
+        text-decoration: none;
+        color: var(--muted);
+      }
+
+      .foot-links a:hover {
+        color: var(--ink);
+        text-decoration: underline;
+      }
+
+      /* Responsive Breakpoints */
+      @media (max-width: 920px) {
+        .shell {
+          padding: 12px 14px 24px;
+        }
+
+        .brand-sep,
+        .brand-tag,
+        .engine-pill,
+        .ctrl-sep,
+        .pane-hint {
+          display: none;
+        }
+
+        .mobile-tabs {
+          display: block;
+        }
+
+        .stage {
+          grid-template-columns: 1fr;
+          gap: 14px;
+        }
+
+        .inspector-pane {
+          position: static;
+        }
+
+        .stage[data-mobile-tab='feed'] .inspector-pane {
+          display: none;
+        }
+
+        .stage[data-mobile-tab='inspect'] .feed-pane {
+          display: none;
+        }
+
+        .xift-mark {
+          opacity: 0.94;
+        }
+      }
+
+      @media (max-width: 640px) {
+        .controls-bar {
+          flex-direction: column;
+          align-items: stretch;
+          gap: 8px;
+          padding: 10px 0 10px;
+          max-width: 100%;
+          min-width: 0;
+        }
+
+        .controls-left {
+          flex-direction: column;
+          align-items: stretch;
+          gap: 8px;
+          max-width: 100%;
+          min-width: 0;
+        }
+
+        .controls-row-top-mobile {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 8px;
+          min-width: 0;
+        }
+
+        .choices label {
+          min-width: 54px;
+          padding: 5px 8px;
+        }
+
+        .chips-row {
+          flex-wrap: wrap;
+          overflow-x: visible;
+          max-width: 100%;
+          min-width: 0;
+        }
+
+        .controls-right {
+          justify-content: flex-start;
+          gap: 8px;
+        }
+
+        .telemetry-pill {
+          display: none;
+        }
+
+        .bar-row,
+        .bars-axis-head {
+          grid-template-columns: 112px 1fr 44px;
+        }
+      }
+
       @media (prefers-reduced-motion: reduce) {
-        * {
+        *,
+        *::before,
+        *::after {
           transition: none !important;
+          animation: none !important;
         }
       }
     </style>
   </head>
   <body>
-    <div class="wrap">
-      <header>
+    <div class="shell">
+      <header class="topbar">
         <a class="brand" href="https://github.com/Anri-Lombard/Xift">
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" aria-hidden="true">
-            <rect x="16" y="16" width="96" height="96" rx="22" fill="#1c1b19" />
-            <g stroke="#faf9f6" stroke-width="12" stroke-linecap="round" fill="none">
+          <svg class="brand-mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" aria-hidden="true">
+            <rect x="12" y="12" width="104" height="104" rx="24" fill="#17181c" />
+            <g stroke="#f3f4f6" stroke-width="12" stroke-linecap="round" fill="none">
               <path d="M87 41 L41 87" />
               <path d="M41 41 L62 62" />
             </g>
-            <circle cx="73" cy="73" r="6" fill="#faf9f6" />
-            <circle cx="83" cy="83" r="4.5" fill="#faf9f6" />
-            <circle cx="91" cy="91" r="3.5" fill="#e2a64f" />
+            <circle cx="73" cy="73" r="6" fill="#f3f4f6" />
+            <circle cx="83" cy="83" r="4.5" fill="#f3f4f6" />
+            <circle cx="91" cy="91" r="3.8" fill="#e2a64f" />
           </svg>
-          <div class="brand-text">
-            <h1>Xift</h1>
-            <p>Local-first X feed slop filter (v0.4)</p>
-          </div>
+          <h1 class="brand-title">Xift</h1>
+          <span class="brand-sep" aria-hidden="true"></span>
+          <span class="brand-tag">Local slop filter for X</span>
         </a>
-        <nav class="nav-links" aria-label="Links">
-          <a class="pill" href="https://github.com/Anri-Lombard/Xift">GitHub</a>
-          <a class="pill primary" href="#extension">Get the extension</a>
-        </nav>
+
+        <div class="top-actions">
+          <div class="engine-pill" id="engine-status" title="Scoring runs locally in your browser">
+            <span class="engine-dot" aria-hidden="true"></span>
+            <span id="engine-status-text">Ng2k · loading Potion-8M</span>
+          </div>
+          <a class="btn-pill" href="https://github.com/Anri-Lombard/Xift">
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21" />
+            </svg>
+            GitHub
+          </a>
+          <a class="btn-pill primary" href="https://github.com/Anri-Lombard/Xift#install">
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
+            </svg>
+            Install
+          </a>
+          <button type="button" class="btn-icon" id="theme-toggle" aria-label="Toggle color theme" title="Toggle light / dark theme">
+            <svg class="ico" id="theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true" hidden>
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41" />
+            </svg>
+            <svg class="ico" id="theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+            </svg>
+          </button>
+        </div>
       </header>
 
-      <p class="intro">
-        Paste any X post below or pick an example to run <strong>Xift v0.4's exact scoring engine</strong> locally in your browser. Signals and hashed n-grams score at 0 ms, and the 7.3 MB static Potion-8M embedding table loads in the background for full extension parity.
-      </p>
-
-      <div class="engine-status" id="engine-status">
-        <span class="engine-dot" aria-hidden="true"></span>
-        <span id="engine-status-text">Instant mode: 15 signals + Ng2k active (loading Potion-8M...)</span>
-      </div>
-
-      <div class="presets" role="group" aria-label="Example posts">
-        <span class="presets-label">Examples:</span>
-        <button type="button" class="preset-btn" data-preset="pitch">Money + engagement bait</button>
-        <button type="button" class="preset-btn" data-preset="broetry">Alarm + broetry</button>
-        <button type="button" class="preset-btn" data-preset="subtle">Subtle no-regex slop</button>
-        <button type="button" class="preset-btn" data-preset="borderline">Borderline thread</button>
-        <button type="button" class="preset-btn" data-preset="plain">Long plain note</button>
-      </div>
-
-      <section class="editor-card" aria-label="Post input">
-        <label class="field-label" for="post-text">Post text</label>
-        <textarea id="post-text" spellcheck="false" placeholder="Paste any post text here..."></textarea>
-
-        <div class="controls-row">
-          <div class="strictness-group">
-            <span class="sub-label">How much to hide (extension setting)</span>
-            <div class="choices" id="strictness-choices">
-              <label><input type="radio" name="strictness" value="calm" />Less (70%)</label>
-              <label><input type="radio" name="strictness" value="balanced" checked />Normal (50%)</label>
-              <label><input type="radio" name="strictness" value="strict" />More (30%)</label>
+      <section class="controls-bar" aria-label="Filter controls">
+        <div class="controls-left">
+          <div class="controls-row-top-mobile">
+            <div class="choices" id="strictness-choices" role="radiogroup" aria-label="Filter strictness">
+              <label title="Hide above 70%"><input type="radio" name="strictness" value="calm" />Less</label>
+              <label title="Hide above 50%"><input type="radio" name="strictness" value="balanced" checked />Normal</label>
+              <label title="Hide above 30%"><input type="radio" name="strictness" value="strict" />More</label>
             </div>
           </div>
 
-          <div class="meta-inputs">
-            <label class="num-field">
-              <span>Likes</span>
-              <input type="number" id="likes" min="0" step="1" value="0" />
-            </label>
-            <label class="num-field">
-              <span>Bookmarks</span>
-              <input type="number" id="bookmarks" min="0" step="1" value="0" />
-            </label>
-            <label class="ad-toggle">
-              <input type="checkbox" id="is-ad" />
-              Marked as Ad
-            </label>
+          <span class="ctrl-sep" aria-hidden="true"></span>
+
+          <div class="chips-row" id="taste-chips" role="group" aria-label="Taste rules">
+            <button type="button" class="taste-chip" data-chip-id="crypto" data-kind="hide" aria-pressed="false">+ Hide: crypto</button>
+            <button type="button" class="taste-chip" data-chip-id="ai-hype" data-kind="hide" aria-pressed="false">+ Hide: AI hype</button>
+            <button type="button" class="taste-chip" data-chip-id="systems" data-kind="keep" aria-pressed="false">+ Keep: PyTorch &amp; Rust</button>
+            <div class="rule-add-wrap">
+              <button type="button" class="taste-chip" id="add-rule-toggle">+ Add rule</button>
+              <form class="rule-inline" id="rule-inline-form" hidden>
+                <button type="button" class="rule-mode-btn" id="rule-mode-btn" data-y="1" title="Switch between Hide and Keep">Hide</button>
+                <input type="text" id="rule-inline-input" placeholder="topic, @handle, domain:..." autocomplete="off" />
+                <button type="submit" class="rule-submit">Add</button>
+              </form>
+            </div>
           </div>
         </div>
 
-        <details class="sub-details">
-          <summary>Optional post context (author, quoted text, link card)</summary>
-          <div class="sub-grid">
-            <label class="field-col">
-              <span>Author handle</span>
-              <input class="text-input" id="post-handle" type="text" placeholder="@example" />
-            </label>
-            <label class="field-col">
-              <span>Link card domain</span>
-              <input class="text-input" id="card-domain" type="text" placeholder="arxiv.org" />
-            </label>
-            <label class="field-col">
-              <span>Quoted post or card title</span>
-              <input class="text-input" id="quoted-text" type="text" placeholder="Optional quoted post text..." />
-            </label>
+        <div class="controls-right">
+          <button type="button" class="btn-quiet" id="replay-btn" title="Watch the sieve dissolve slop posts">
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+              <path d="M3 3v5h5" />
+            </svg>
+            Replay sift
+          </button>
+          <button type="button" class="btn-quiet ghost" id="reset-btn" title="Reset learned clicks and rules">Reset</button>
+          <div class="telemetry-pill" id="telemetry-pill">
+            <strong id="sifted-ratio">3/6 sifted</strong>
+            <span id="telemetry-detail">7.7 MB JS · 0 cloud</span>
           </div>
-        </details>
-
-        <details class="sub-details" id="taste-details">
-          <summary>Try Click-0 Taste rules (phrases, @handle, domain:site.com)</summary>
-          <div class="sub-grid">
-            <label class="field-col">
-              <span>Always hide (one per line)</span>
-              <textarea class="compact" id="taste-hide" placeholder="crypto giveaways and memecoins&#10;@spammer"></textarea>
-            </label>
-            <label class="field-col">
-              <span>Always keep (one per line)</span>
-              <textarea class="compact" id="taste-keep" placeholder="PyTorch kernels and systems engineering&#10;domain:arxiv.org"></textarea>
-            </label>
-          </div>
-          <div class="taste-bar">
-            <button type="button" class="preset-btn" id="taste-example-btn">Load example rules</button>
-            <button type="button" class="preset-btn" id="taste-clear-btn">Clear rules</button>
-          </div>
-        </details>
+        </div>
       </section>
 
-      <section class="result-card" aria-live="polite" aria-label="Score breakdown">
-        <div class="feed-preview" id="feed-preview">
-          <span class="dot" aria-hidden="true"></span>
-          <span class="feed-note" id="feed-note">Shown in feed</span>
-          <span class="verdict-badge" id="verdict-badge">Kept</span>
+      <div class="mobile-tabs" aria-label="View switcher">
+        <div class="choices" id="mobile-tab-choices" style="--at: 0">
+          <label><input type="radio" name="mobile-tab" value="feed" checked />Live Feed (6)</label>
+          <label><input type="radio" name="mobile-tab" value="inspect" />Score &amp; Test</label>
         </div>
+      </div>
 
-        <div class="meter-header">
-          <div class="score-readout" id="score-pct">7.6%</div>
-          <div class="score-meta" id="score-meta">Threshold: 50% (Normal)</div>
-        </div>
+      <main class="stage" id="stage" data-mobile-tab="feed">
+        <section class="pane feed-pane" aria-label="Interactive X feed">
+          <div class="pane-head">
+            <div class="pane-title-group">
+              <h2 class="pane-title">For you</h2>
+              <span class="pane-count" id="feed-summary">3 visible · 3 sifted</span>
+            </div>
+            <span class="pane-hint">Click any post to inspect</span>
+          </div>
+          <div class="feed-list" id="feed-list"></div>
+        </section>
 
-        <div class="meter-track" aria-hidden="true">
-          <div class="meter-fill" id="meter-fill" style="width: 7.6%"></div>
-          <div class="meter-cutoff" id="meter-cutoff" style="left: 50%"></div>
-        </div>
+        <aside class="pane inspector-pane" aria-label="Visual score inspector and post tester">
+          <div class="pane-head">
+            <div class="pane-title-group">
+              <h2 class="pane-title">Score breakdown</h2>
+            </div>
+            <span class="insp-speed" id="insp-speed">0.02 ms</span>
+          </div>
 
-        <table>
-          <thead>
-            <tr>
-              <th>Feature</th>
-              <th>Detail</th>
-              <th class="num">Weight</th>
-            </tr>
-          </thead>
-          <tbody id="breakdown-body"></tbody>
-        </table>
+          <div class="inspector-body" aria-live="polite">
+            <div class="insp-target">
+              <div class="insp-who">
+                <span class="insp-who-label" id="insp-target-label">@kylebuilds</span>
+                <span class="verdict-pill sifted" id="verdict-badge"><span class="verdict-dot" aria-hidden="true"></span><span id="verdict-text">Sifted</span></span>
+              </div>
+              <span class="insp-speed" id="score-meta">Normal 50%</span>
+            </div>
 
-        <div class="stats-strip" id="stats-strip"></div>
-      </section>
+            <div class="gauge-box">
+              <svg class="gauge-svg" viewBox="0 0 220 124" aria-hidden="true">
+                <path class="gauge-track" d="M 24 106 A 86 86 0 0 1 196 106" />
+                <path class="gauge-fill over" id="gauge-fill" d="M 24 106 A 86 86 0 0 1 196 106" stroke-dasharray="270.18" stroke-dashoffset="270.18" />
+                <line class="gauge-tick" id="gauge-tick" x1="110" y1="11" x2="110" y2="29" />
+                <text class="gauge-pct" id="score-pct" x="110" y="88" text-anchor="middle">100.0%</text>
+                <text class="gauge-sub" id="gauge-sub" x="110" y="109" text-anchor="middle">Logit +10.12</text>
+                <text class="gauge-edge" x="18" y="122" text-anchor="start">0%</text>
+                <text class="gauge-edge" x="202" y="122" text-anchor="end">100%</text>
+              </svg>
+            </div>
 
-      <section class="info-card" id="extension">
-        <h2>How Xift v0.4 works</h2>
-        <p>
-          Xift v0.4 replaces the old 37 MB ONNX/WASM runtime with <code>minishlab/potion-base-8M</code> (per-row int8, 256d, MIT) running in plain JavaScript alongside sparse signed hashed n-grams (<code>Ng2k</code>, 2,048d) and 15 writing signals. This page executes the exact same <code>src/embed.js</code>, <code>src/signals.js</code>, <code>src/seeds.js</code>, and <code>src/model.js</code> code that ships in the extension.
-        </p>
-        <p>
-          Inside Chrome, the extension adds online learning from your <strong>Slop</strong>, <strong>Not slop</strong>, like, bookmark, and native X menu clicks, optional reply-thread filtering, author muting, and <code>.xift.json</code> export/import. It requests only the <code>storage</code> permission and runs offline under <code>connect-src 'self'</code>.
-        </p>
-        <p>
-          <strong>Install now:</strong> Load the extension locally from <a href="https://github.com/Anri-Lombard/Xift">github.com/Anri-Lombard/Xift</a> via <code>chrome://extensions</code> (Developer mode, Load unpacked).
-        </p>
-      </section>
+            <div class="bars-wrap">
+              <div class="bars-axis-head">
+                <span>Factor</span>
+                <div class="axis-poles">
+                  <span class="pole-keep">Keep</span>
+                  <span>0</span>
+                  <span class="pole-slop">Slop</span>
+                </div>
+                <span style="text-align: right">Logit</span>
+              </div>
+              <div class="bars-list" id="bars-list"></div>
+            </div>
 
-      <details class="panel">
-        <summary>All 15 shipped writing signals and starting weights</summary>
-        <table>
-          <thead>
-            <tr>
-              <th>Signal</th>
-              <th>Label in feed note</th>
-              <th class="num">Starting weight</th>
-            </tr>
-          </thead>
-          <tbody id="all-signals-body"></tbody>
-        </table>
-      </details>
+            <div class="insp-stats" id="stats-strip"></div>
+          </div>
+
+          <div class="composer-section">
+            <div class="composer-top">
+              <h3 class="composer-title">Test your own post</h3>
+              <div class="composer-top-btns">
+                <button type="button" class="mini-link" id="composer-clear" hidden>Clear</button>
+              </div>
+            </div>
+
+            <div class="composer-row-wrap" id="composer-stage">
+              <div class="xift-row" id="composer-sifted-row" hidden>
+                <span class="xift-dot" aria-hidden="true"></span>
+                <span class="xift-note" id="composer-sifted-note">Sifted your post</span>
+                <button type="button" class="xift-keep" id="composer-restore-btn">Restore</button>
+              </div>
+              <article class="composer-card" id="composer-card">
+                <div class="composer-avatar" aria-hidden="true">YO</div>
+                <div class="composer-field">
+                  <textarea
+                    id="post-text"
+                    class="composer-textarea"
+                    spellcheck="false"
+                    placeholder="Paste any X post to score live..."
+                  ></textarea>
+                  <div class="composer-crumble-mirror" id="composer-mirror" data-testid="tweetText"></div>
+                </div>
+              </article>
+            </div>
+
+            <div class="context-drawer" id="context-drawer" hidden>
+              <label class="ctx-field">
+                <span>@handle</span>
+                <input id="post-handle" type="text" placeholder="@example" />
+              </label>
+              <label class="ctx-field">
+                <span>Link domain</span>
+                <input id="card-domain" type="text" placeholder="arxiv.org" />
+              </label>
+              <label class="ctx-field full">
+                <span>Quoted post / card title</span>
+                <input id="quoted-text" type="text" placeholder="Optional quoted post text..." />
+              </label>
+              <label class="ctx-field">
+                <span>Likes</span>
+                <input id="likes" type="number" min="0" step="1" value="0" />
+              </label>
+              <label class="ctx-field">
+                <span>Bookmarks</span>
+                <input id="bookmarks" type="number" min="0" step="1" value="0" />
+              </label>
+              <label class="ctx-ad">
+                <input type="checkbox" id="is-ad" />
+                Marked as Ad
+              </label>
+            </div>
+
+            <div class="composer-foot">
+              <button type="button" class="ctx-toggle" id="context-toggle" aria-expanded="false" aria-controls="context-drawer">
+                + Quote / Link / Metrics
+              </button>
+              <button type="button" class="btn-sift-test" id="sift-composer-btn" disabled>
+                <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+                  <path d="M3.5 3.5 12.5 12.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none" />
+                  <path d="M12.5 3.5 9.6 6.4" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none" />
+                  <circle cx="6.9" cy="9.1" r="1.2" fill="currentColor" />
+                  <circle cx="4.9" cy="11.1" r="1.2" fill="currentColor" />
+                  <circle cx="2.8" cy="13.2" r="1.6" fill="#e2a64f" />
+                </svg>
+                Sift this card
+              </button>
+            </div>
+          </div>
+        </aside>
+      </main>
 
       <footer>
-        <span>MIT licensed. Independent project, not affiliated with X Corp.</span>
-        <span>
-          <a href="https://github.com/Anri-Lombard/Xift/blob/main/PRIVACY.md">Privacy policy</a>
-          &middot;
-          <a href="https://github.com/Anri-Lombard">More tools by @Anri-Lombard</a>
-        </span>
+        <span>MIT · 7.7 MB local Potion-8M + sparse n-grams · Zero cloud calls</span>
+        <div class="foot-links">
+          <a href="https://github.com/Anri-Lombard/Xift">View source</a>
+          <a href="https://github.com/Anri-Lombard/Xift/releases">Download v0.4.0</a>
+          <a href="https://github.com/Anri-Lombard/Xift/blob/main/PRIVACY.md">Privacy</a>
+        </div>
       </footer>
     </div>
 
@@ -1656,54 +2915,6 @@ Xift.importModel = (raw) => {
       let embedder = null;
       let embedState = 'loading';
 
-      const PRESETS = {
-        pitch: {
-          text: "I made $47k/mo with one simple side hustle. Most people have no idea how fast this works. Comment PLAYBOOK and I'll DM you my free guide. Bookmark this before it's gone.",
-          likes: 320,
-          bookmarks: 18,
-          ad: false,
-          handle: 'growthguru',
-          cardDomain: '',
-          quotedText: '',
-        },
-        broetry: {
-          text: "BREAKING: This new workflow is literally insane 🚀🔥🤯💯\n\nMost people don't see it coming.\n\nOld tools are dead.\n\nYou're doing it wrong.\n\nHere's why everything shifts today.\n\n#AI #LLM #Tech",
-          likes: 140,
-          bookmarks: 12,
-          ad: false,
-          handle: 'aibroetry',
-          cardDomain: '',
-          quotedText: '',
-        },
-        subtle: {
-          text: 'Most founders spend six months perfecting architecture nobody asked for while one focused builder ships in a weekend and takes the whole market.',
-          likes: 88,
-          bookmarks: 6,
-          ad: false,
-          handle: 'hustledaily',
-          cardDomain: '',
-          quotedText: '',
-        },
-        borderline: {
-          text: '7 tools that make debugging SQL queries faster.\n\nA thread 🧵',
-          likes: 45,
-          bookmarks: 9,
-          ad: false,
-          handle: 'sqlnotes',
-          cardDomain: '',
-          quotedText: '',
-        },
-        plain: {
-          text: 'We profiled our inference server after latency drifted from 32ms to 44ms overnight. The model forward pass stayed flat at 3.5ms. Most of the extra time came from idle connections timing out after 15 seconds and triggering a fresh handshake on every batch, plus serializing 24 float arrays as JSON on each request. Pooling connections and sending raw float bytes brought p95 back under 6ms.',
-          likes: 240,
-          bookmarks: 92,
-          ad: false,
-          handle: 'systemseng',
-          cardDomain: '',
-          quotedText: '',
-        },
-      };
-
       function parseRuleLines(raw, y) {
         const out = [];
         const seen = new Set();
@@ -1721,57 +2932,6 @@ Xift.importModel = (raw) => {
         return out;
       }
 
-      function inspectPost(post, tasteRules = []) {
-        if (post.ad) {
-          return {
-            ad: true,
-            logit: Infinity,
-            score: 1,
-            signals: [],
-            reasons: ['ad'],
-            ngContrib: 0,
-            embContrib: 0,
-            tasteContrib: 0,
-            ngCount: 0,
-            override: '',
-            stats: textStats(post.text || ''),
-          };
-        }
-        const activeModel = { ...baseModel, tasteRules };
-        const scoring = Xift.scoringText(post);
-        const ng = Xift.extractNg(scoring);
-        const vec = embedder && scoring ? embedder.embed(scoring) : null;
-        const verdict = Xift.judge(activeModel, post, vec, ng, Xift.SEEDS);
-
-        const signals = Xift.detectSignals(post);
-        let sigSum = 0;
-        for (const name of signals) sigSum += Xift.SIGNALS[name].weight;
-        let ngContrib = 0;
-        if (activeModel.ng.length) {
-          for (let k = 0; k < ng.idxs.length; k++) ngContrib += activeModel.ng[ng.idxs[k]] * ng.vals[k];
-        }
-        let embContrib = 0;
-        if (vec && activeModel.dense.length === vec.length) {
-          for (let i = 0; i < vec.length; i++) embContrib += activeModel.dense[i] * vec[i];
-        }
-        const isOverride = !Number.isFinite(verdict.logit);
-        const tasteContrib = isOverride ? 0 : verdict.logit - (activeModel.bias + sigSum + ngContrib + embContrib);
-
-        return {
-          ad: false,
-          logit: verdict.logit,
-          score: verdict.score,
-          signals,
-          reasons: verdict.reasons,
-          ngContrib,
-          embContrib,
-          tasteContrib,
-          ngCount: ng.idxs.length,
-          override: verdict.keptByRule ? 'Kept by taste rule' : isOverride ? 'Hidden by taste rule' : '',
-          stats: textStats(post.text || ''),
-        };
-      }
-
       function textStats(text) {
         const words = text.replace(/https?:\/\/\S+/g, ' ').match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) || [];
         const emoji = text.match(/\p{Extended_Pictographic}/gu)?.length || 0;
@@ -1781,24 +2941,86 @@ Xift.importModel = (raw) => {
         return { words: words.length, lines: lines.length, emoji, hashtags, capsWords };
       }
 
-      function formatWeight(w) {
-        return `${w >= 0 ? '+' : ''}${w.toFixed(2)}`;
-      }
-
-      function clearChildren(el) {
-        while (el.firstChild) el.removeChild(el.firstChild);
-      }
-
-      function addRow(tbody, cols, rowClass = '') {
-        const tr = document.createElement('tr');
-        if (rowClass) tr.className = rowClass;
-        for (const col of cols) {
-          const td = document.createElement('td');
-          if (col.className) td.className = col.className;
-          td.textContent = col.text;
-          tr.appendChild(td);
+      function inspectPost(post, tasteRules = [], modelRef = baseModel) {
+        if (post.ad) {
+          return {
+            ad: true,
+            logit: Infinity,
+            score: 1,
+            signals: [],
+            signalWeights: [],
+            reasons: ['ad'],
+            ngContrib: 0,
+            embContrib: 0,
+            tasteContrib: 0,
+            authorContrib: 0,
+            domainContrib: 0,
+            ngCount: 0,
+            override: '',
+            mine: false,
+            stats: textStats(post.text || ''),
+          };
         }
-        tbody.appendChild(tr);
+        const activeModel = { ...modelRef, tasteRules };
+        const scoring = Xift.scoringText(post);
+        const ng = Xift.extractNg(scoring);
+        const vec = embedder && scoring ? embedder.embed(scoring) : null;
+        const verdict = Xift.judge(activeModel, post, vec, ng, Xift.SEEDS);
+
+        const signals = Xift.detectSignals(post);
+        let sigSum = 0;
+        const signalWeights = [];
+        for (const name of signals) {
+          const fKey = 's:' + name;
+          const w = Object.hasOwn(activeModel.weights || {}, fKey) ? activeModel.weights[fKey] : Xift.SIGNALS[name].weight;
+          sigSum += w;
+          signalWeights.push({ name, label: Xift.SIGNALS[name].label, weight: w });
+        }
+
+        const cleanHandle = String(post.handle || '').trim().replace(/^@+/, '').toLowerCase();
+        const authorKey = cleanHandle ? 'a:' + cleanHandle : '';
+        const authorContrib = authorKey && Object.hasOwn(activeModel.weights || {}, authorKey) ? activeModel.weights[authorKey] : 0;
+
+        const cleanDomain = String(post.cardDomain || '').trim().replace(/^domain:/i, '').replace(/^https?:\/\//i, '').replace(/^www\./i, '').split('/')[0].toLowerCase();
+        const domainKey = cleanDomain ? 'd:' + cleanDomain : '';
+        const domainContrib = domainKey && Object.hasOwn(activeModel.weights || {}, domainKey) ? activeModel.weights[domainKey] : 0;
+
+        let ngContrib = 0;
+        if (activeModel.ng.length) {
+          for (let k = 0; k < ng.idxs.length; k++) ngContrib += activeModel.ng[ng.idxs[k]] * ng.vals[k];
+        }
+        let embContrib = 0;
+        if (vec && activeModel.dense.length === vec.length) {
+          for (let i = 0; i < vec.length; i++) embContrib += activeModel.dense[i] * vec[i];
+        }
+        const isOverride = !Number.isFinite(verdict.logit);
+        const tasteContrib = isOverride
+          ? 0
+          : verdict.logit - (activeModel.bias + sigSum + authorContrib + domainContrib + ngContrib + embContrib);
+
+        let override = '';
+        if (verdict.mine) override = 'Marked slop by you';
+        else if (verdict.muted) override = 'Muted author';
+        else if (verdict.keptByRule) override = 'Kept by taste rule';
+        else if (isOverride) override = verdict.score === 0 ? 'Marked not slop by you' : 'Hidden by taste rule';
+
+        return {
+          ad: false,
+          logit: verdict.logit,
+          score: verdict.score,
+          signals,
+          signalWeights,
+          reasons: verdict.reasons,
+          ngContrib,
+          embContrib,
+          tasteContrib,
+          authorContrib,
+          domainContrib,
+          ngCount: ng.idxs.length,
+          override,
+          mine: Boolean(verdict.mine),
+          stats: textStats(post.text || ''),
+        };
       }
 
       // Exposed for automated parity testing against shipped src/*.js.
@@ -1812,55 +3034,567 @@ Xift.importModel = (raw) => {
         },
       };
 
-      if (typeof document !== 'undefined' && document.getElementById('post-text')) {
+      if (typeof document !== 'undefined' && document.getElementById('feed-list')) {
+        // --- Ported real amber-grain particle dissolve physics from src/sift.js ---
+        const SiftFX = (() => {
+          const SWEEP_MS = 260;
+          const SWEEP_CURVE = 1.15;
+          const RESIZE_MS = 200;
+          const ARC_MS = 240;
+          const SETTLE_MS = 220;
+          const RING_MS = 180;
+          const SHED_MS = 300;
+          const HOLD_CLICKS_MS = 520;
+          const GRAVITY = 1900;
+          const AMBER = '#e2a64f';
+          const MAX_GRAINS = 700;
+          const EASE_OUT = 'cubic-bezier(0.22, 1, 0.36, 1)';
+
+          const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+          const ink = () => getComputedStyle(document.documentElement).getPropertyValue('--xift-ink').trim() || '#111317';
+          const easeOutCubic = (t) => 1 - (1 - t) ** 3;
+          const random = (low, high) => low + Math.random() * (high - low);
+
+          function grainsFor(article) {
+            const box = article.getBoundingClientRect();
+            const grains = [];
+            const add = (x, y, size, alpha) => {
+              if (y < 0 || y > innerHeight) return;
+              grains.push({
+                x,
+                y,
+                depth: box.height ? (y - box.top) / box.height : 0.5,
+                size,
+                alpha,
+                drift: random(-35, 35),
+                lift: random(-70, 10),
+                weight: random(0.45, 1.3),
+                delay: random(0, 50),
+                life: random(0.3, 0.55),
+              });
+            };
+
+            const body = article.querySelector('[data-testid="tweetText"]');
+            const lines = [];
+            if (body) {
+              const range = document.createRange();
+              range.selectNodeContents(body);
+              lines.push(...range.getClientRects());
+            }
+            const width = lines.reduce((sum, line) => sum + line.width, 0);
+            const spacing = Math.max(3.2, width / MAX_GRAINS);
+            for (const line of lines) {
+              for (let i = 0; i < line.width / spacing; i++) {
+                add(random(line.left, line.right), random(line.top, line.bottom), random(1, 2.4), random(0.7, 1));
+              }
+            }
+            const rest = Math.min(260, (box.width * box.height) / 620);
+            for (let i = 0; i < rest; i++) {
+              add(random(box.left, box.right), random(box.top, box.bottom), random(1, 2), random(0.25, 0.5));
+            }
+            return { box, grains, lastLine: lines[lines.length - 1] };
+          }
+
+          function makeLayer(box) {
+            const left = Math.max(0, box.left - 40);
+            const top = Math.max(0, box.top - 60);
+            const width = Math.max(1, Math.min(innerWidth, box.right + 40) - left);
+            const height = Math.max(1, Math.min(innerHeight, box.bottom + 180) - top);
+            const scale = devicePixelRatio || 1;
+            const canvas = document.createElement('canvas');
+            canvas.className = 'xift-grain';
+            canvas.width = Math.round(width * scale);
+            canvas.height = Math.round(height * scale);
+            Object.assign(canvas.style, { left: left + 'px', top: top + 'px', width: width + 'px', height: height + 'px' });
+            document.documentElement.append(canvas);
+            const context = canvas.getContext('2d');
+            const scrollStart = scrollY;
+            return {
+              canvas,
+              context,
+              begin() {
+                context.setTransform(scale, 0, 0, scale, -left * scale, (-top + scrollStart - scrollY) * scale);
+                context.clearRect(left, top - height, width, height * 3);
+              },
+            };
+          }
+
+          function drawAmber(context, x, y) {
+            context.globalAlpha = 1;
+            context.fillStyle = AMBER;
+            context.beginPath();
+            context.arc(x, y, 3, 0, Math.PI * 2);
+            context.fill();
+          }
+
+          function resize(element, opening) {
+            const style = getComputedStyle(element);
+            const open = { minHeight: '0px', height: element.offsetHeight + 'px', paddingTop: style.paddingTop, paddingBottom: style.paddingBottom, opacity: 1 };
+            const shut = { minHeight: '0px', height: '0px', paddingTop: '0px', paddingBottom: '0px', opacity: 0 };
+            element.style.overflow = 'hidden';
+            element.style.boxSizing = 'border-box';
+            return element.animate(opening ? [shut, open] : [open, shut], { duration: RESIZE_MS, easing: EASE_OUT, fill: 'both' });
+          }
+
+          function release(element, animation) {
+            animation?.cancel();
+            element.style.overflow = '';
+            element.style.boxSizing = '';
+            element.style.maskImage = '';
+            element.style.webkitMaskImage = '';
+          }
+
+          function loop(frame) {
+            const start = performance.now();
+            let handle = requestAnimationFrame(function tick(now) {
+              if (frame(now - start)) handle = requestAnimationFrame(tick);
+            });
+            return () => cancelAnimationFrame(handle);
+          }
+
+          function holdClicks(row) {
+            row.dataset.xiftFresh = '';
+            setTimeout(() => delete row.dataset.xiftFresh, HOLD_CLICKS_MS);
+          }
+
+          function shedPill(pill) {
+            if (!pill || calm()) return;
+            const box = pill.getBoundingClientRect();
+            const clone = pill.cloneNode(true);
+            Object.assign(clone.style, {
+              position: 'fixed',
+              left: box.left + 'px',
+              top: box.top + 'px',
+              right: 'auto',
+              margin: '0',
+              opacity: '1',
+            });
+            clone.classList.add('xift-mark-shed');
+            clone.tabIndex = -1;
+            document.documentElement.append(clone);
+            setTimeout(() => clone.remove(), SHED_MS);
+          }
+
+          function siftOut(article, row, done) {
+            const dot = row?.querySelector('.xift-dot');
+            const reveal = () => {
+              if (!row) return;
+              row.hidden = false;
+              holdClicks(row);
+            };
+            if (calm()) {
+              reveal();
+              dot?.classList.remove('xift-dot-waiting');
+              done();
+              return () => {};
+            }
+
+            const { box, grains, lastLine } = grainsFor(article);
+            if (!box.height) {
+              reveal();
+              dot?.classList.remove('xift-dot-waiting');
+              done();
+              return () => {};
+            }
+            const layer = makeLayer(box);
+            const colour = ink();
+            const amberStart = lastLine
+              ? { x: random(lastLine.left, lastLine.right), y: lastLine.top + lastLine.height / 2 }
+              : { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+            amberStart.depth = box.height ? (amberStart.y - box.top) / box.height : 0.5;
+            dot?.classList.add('xift-dot-waiting');
+            dot?.classList.remove('xift-dot-caught');
+            let amberDone = !dot;
+            let arcFrom = null;
+            let collapsing = null;
+            let rowOpening = null;
+
+            const cleanup = () => {
+              layer.canvas.remove();
+              release(article, collapsing);
+              if (row) release(row, rowOpening);
+            };
+            const released = (depth) => SWEEP_MS * Math.max(0, depth) ** (1 / SWEEP_CURVE);
+
+            const stop = loop((t) => {
+              const progress = Math.min(1, (t / SWEEP_MS) ** SWEEP_CURVE);
+              const edge = progress * 116;
+              const mask = 'linear-gradient(to bottom, transparent ' + (edge - 16) + '%, black ' + edge + '%)';
+              article.style.maskImage = mask;
+              article.style.webkitMaskImage = mask;
+
+              if (t >= SWEEP_MS && !collapsing) {
+                collapsing = resize(article, false);
+                if (row) {
+                  reveal();
+                  rowOpening = resize(row, true);
+                }
+              }
+
+              layer.begin();
+              const { context } = layer;
+              context.fillStyle = colour;
+              let alive = t < SWEEP_MS;
+              for (const g of grains) {
+                const age = (t - released(g.depth) - g.delay) / 1000;
+                if (age < 0 || age > g.life) continue;
+                alive = true;
+                const fade = age / g.life;
+                context.globalAlpha = g.alpha * (1 - fade * fade);
+                context.fillRect(g.x + g.drift * age, g.y + g.lift * age + (GRAVITY * g.weight * age * age) / 2, g.size, g.size);
+              }
+
+              if (!amberDone) {
+                alive = true;
+                const age = (t - released(amberStart.depth)) / 1000;
+                const x = amberStart.x;
+                const y = amberStart.y + (GRAVITY * 0.35 * Math.max(0, age) ** 2) / 2;
+                if (t < SWEEP_MS) {
+                  if (age >= 0) drawAmber(context, x, y);
+                } else {
+                  arcFrom = arcFrom || { x, y, t };
+                  const u = Math.min(1, (t - arcFrom.t) / ARC_MS);
+                  const target = dot.getBoundingClientRect();
+                  const toX = target.left + target.width / 2;
+                  const toY = target.top + target.height / 2;
+                  const rise = Math.max(30, (arcFrom.y - toY) * 0.3);
+                  drawAmber(
+                    context,
+                    arcFrom.x + (toX - arcFrom.x) * u,
+                    arcFrom.y + (toY - arcFrom.y) * u - rise * Math.sin(Math.PI * u)
+                  );
+                  if (u === 1) {
+                    amberDone = true;
+                    dot.classList.remove('xift-dot-waiting');
+                    dot.classList.add('xift-dot-caught');
+                  }
+                }
+              }
+
+              if (alive || (collapsing && collapsing.playState === 'running') || (rowOpening && rowOpening.playState === 'running')) return true;
+              done();
+              cleanup();
+              return false;
+            });
+
+            return () => {
+              stop();
+              cleanup();
+            };
+          }
+
+          function siftIn(article, row, done) {
+            if (calm()) {
+              done();
+              return () => {};
+            }
+            const dot = row?.querySelector('.xift-dot');
+            const origin = dot ? dot.getBoundingClientRect() : null;
+            const { box, grains, lastLine } = grainsFor(article);
+            if (!box.height) {
+              done();
+              return () => {};
+            }
+            const layer = makeLayer(box);
+            const colour = ink();
+            const opening = resize(article, true);
+            article.animate([{ transform: 'translateY(8px)' }, { transform: 'none' }], { duration: SWEEP_MS + SETTLE_MS, easing: EASE_OUT });
+            const firstLine = lastLine ? { x: lastLine.left + lastLine.width / 2, y: box.top + 24 } : { x: box.left + box.width / 2, y: box.top + 24 };
+
+            const cleanup = () => {
+              layer.canvas.remove();
+              release(article, opening);
+            };
+            const total = SWEEP_MS + SETTLE_MS;
+
+            const stop = loop((t) => {
+              const progress = Math.min(1, t / SWEEP_MS);
+              const edge = progress * 116 - 16;
+              const mask = 'linear-gradient(to bottom, black ' + edge + '%, transparent ' + (edge + 16) + '%)';
+              article.style.maskImage = mask;
+              article.style.webkitMaskImage = mask;
+
+              layer.begin();
+              const { context } = layer;
+              context.fillStyle = colour;
+              for (const g of grains) {
+                const u = Math.min(1, Math.max(0, (t - g.depth * SWEEP_MS * 0.8) / SETTLE_MS));
+                if (u === 0 || u === 1) continue;
+                const eased = easeOutCubic(u);
+                context.globalAlpha = g.alpha * Math.sin(Math.PI * u);
+                context.fillRect(g.x + g.drift * (1 - eased), g.y + (40 + g.lift * -1) * (1 - eased), g.size, g.size);
+              }
+              if (origin && origin.width > 0 && t < ARC_MS) {
+                const u = t / ARC_MS;
+                const fromX = origin.left + origin.width / 2;
+                const fromY = origin.top + origin.height / 2;
+                drawAmber(context, fromX + (firstLine.x - fromX) * u, fromY + (firstLine.y - fromY) * u - 34 * Math.sin(Math.PI * u));
+              } else if (origin && origin.width > 0 && t < ARC_MS + RING_MS) {
+                const u = (t - ARC_MS) / RING_MS;
+                context.globalAlpha = 1 - u;
+                context.strokeStyle = AMBER;
+                context.lineWidth = 1.5;
+                context.beginPath();
+                context.arc(firstLine.x, firstLine.y, 3 + 13 * easeOutCubic(u), 0, Math.PI * 2);
+                context.stroke();
+              }
+              if (t < total) return true;
+              done();
+              cleanup();
+              return false;
+            });
+
+            return () => {
+              stop();
+              cleanup();
+            };
+          }
+
+          function peek(article, done) {
+            if (calm()) {
+              done();
+              return () => {};
+            }
+            const opening = resize(article, true);
+            opening.finished.then(
+              () => {
+                release(article, opening);
+                done();
+              },
+              () => {}
+            );
+            return () => release(article, opening);
+          }
+
+          return { siftOut, siftIn, peek, shedPill, holdClicks };
+        })();
+
+        // --- Realistic 6-Card Interactive X Feed ---
+        const FEED_POSTS = [
+          {
+            id: 'feed-bait',
+            name: 'Kyle Mercer',
+            initials: 'KM',
+            color: '#9c5a2c',
+            handle: 'kylebuilds',
+            age: '14m',
+            text: "I made $47k/mo with one simple side hustle. Most people have no idea how fast this works. Comment PLAYBOOK and I'll DM you my free guide. Bookmark this before it's gone.",
+            replies: 418,
+            reposts: 64,
+            likes: 320,
+            bookmarks: 18,
+            ad: false,
+          },
+          {
+            id: 'feed-eng',
+            name: 'Lina Chen',
+            initials: 'LC',
+            color: '#286b52',
+            handle: 'linachen_sys',
+            age: '38m',
+            text: 'We profiled our inference server after latency drifted from 32ms to 44ms overnight. The forward pass stayed flat at 3.5ms. Pooling idle sockets and sending raw float32 bytes brought p95 back under 6ms.',
+            replies: 19,
+            reposts: 47,
+            likes: 240,
+            bookmarks: 92,
+            ad: false,
+          },
+          {
+            id: 'feed-broetry',
+            name: 'Alex Rivera',
+            initials: 'AR',
+            color: '#7c4c3e',
+            handle: 'alex_scales',
+            age: '1h',
+            text: "BREAKING: This new agent workflow is literally insane 🚀🔥🤯💯\n\nMost people don't see it coming.\n\nOld tools are dead.\n\nYou're doing it wrong.\n\n#AI #LLM #Tech",
+            replies: 86,
+            reposts: 29,
+            likes: 140,
+            bookmarks: 12,
+            ad: false,
+          },
+          {
+            id: 'feed-subtle',
+            name: 'Devon Park',
+            initials: 'DP',
+            color: '#645849',
+            handle: 'devon_ships',
+            age: '2h',
+            text: 'Everyone is obsessed with building complex apps when a boring one-person internet business can grow an audience, sell one digital product, and quietly give you freedom for life.',
+            replies: 31,
+            reposts: 18,
+            likes: 88,
+            bookmarks: 6,
+            ad: false,
+          },
+          {
+            id: 'feed-crypto',
+            name: 'Solana Watch',
+            initials: 'SW',
+            color: '#465870',
+            handle: 'sol_watcher',
+            age: '2h',
+            text: 'Autonomous AI agent tokens on Solana just passed Ethereum DEX volume. New agentic memecoin pools and staking rewards are drawing fresh on-chain liquidity every hour.',
+            quotedHandle: 'dex_pulse',
+            quotedText: 'On-chain AI agent & memecoin liquidity snapshot from this morning',
+            replies: 52,
+            reposts: 37,
+            likes: 145,
+            bookmarks: 11,
+            ad: false,
+          },
+          {
+            id: 'feed-paper',
+            name: 'Marcus Vogel',
+            initials: 'MV',
+            color: '#345c6e',
+            handle: 'marcus_rs',
+            age: '3h',
+            text: '5 tricks that made our custom PyTorch CUDA and Rust SIMD kernels 4x faster on consumer GPUs.\n\nA thread 🧵',
+            cardDomain: 'arxiv.org',
+            cardTitle: 'Sub-Millisecond Int8 Kernels in Rust & PyTorch',
+            replies: 28,
+            reposts: 81,
+            likes: 310,
+            bookmarks: 140,
+            ad: false,
+          },
+        ];
+
+        const PRESET_CHIPS = {
+          crypto: { label: 'Hide: crypto', text: 'crypto memecoin solana token staking', y: 1 },
+          'ai-hype': { label: 'Hide: AI hype', text: 'autonomous AI agents agentic workflows hype', y: 1 },
+          systems: { label: 'Keep: PyTorch & Rust', text: 'PyTorch Rust CUDA SIMD kernels systems engineering', y: 0 },
+        };
+
+        // --- Playground Live State ---
+        let liveModel = Xift.newModel(Xift.SEEDS);
+        const activePresetChips = new Set();
+        let customRules = [];
+        const peekedIds = new Set();
+        const cardState = new Map();
+        let selectedTarget = { kind: 'feed', id: 'feed-bait' };
+        let lastScoreMs = 0.02;
+        let lastTrainMs = null;
+        let composerSifted = false;
+        let composerCancel = null;
+
+        // DOM References
+        const stageEl = document.getElementById('stage');
+        const feedListEl = document.getElementById('feed-list');
+        const feedSummaryEl = document.getElementById('feed-summary');
+        const engineStatusEl = document.getElementById('engine-status');
+        const engineStatusTextEl = document.getElementById('engine-status-text');
+        const strictnessChoices = document.getElementById('strictness-choices');
+        const strictnessInputs = [...document.querySelectorAll('input[name="strictness"]')];
+        const mobileTabChoices = document.getElementById('mobile-tab-choices');
+        const mobileTabInputs = [...document.querySelectorAll('input[name="mobile-tab"]')];
+        const tasteChipsWrap = document.getElementById('taste-chips');
+        const addRuleToggle = document.getElementById('add-rule-toggle');
+        const ruleInlineForm = document.getElementById('rule-inline-form');
+        const ruleModeBtn = document.getElementById('rule-mode-btn');
+        const ruleInlineInput = document.getElementById('rule-inline-input');
+        const replayBtn = document.getElementById('replay-btn');
+        const resetBtn = document.getElementById('reset-btn');
+        const telemetryPill = document.getElementById('telemetry-pill');
+        const siftedRatioEl = document.getElementById('sifted-ratio');
+        const telemetryDetailEl = document.getElementById('telemetry-detail');
+
+        const inspTargetLabel = document.getElementById('insp-target-label');
+        const inspSpeedEl = document.getElementById('insp-speed');
+        const verdictBadge = document.getElementById('verdict-badge');
+        const verdictText = document.getElementById('verdict-text');
+        const scoreMetaEl = document.getElementById('score-meta');
+        const gaugeFillEl = document.getElementById('gauge-fill');
+        const gaugeTickEl = document.getElementById('gauge-tick');
+        const scorePctEl = document.getElementById('score-pct');
+        const gaugeSubEl = document.getElementById('gauge-sub');
+        const barsListEl = document.getElementById('bars-list');
+        const statsStripEl = document.getElementById('stats-strip');
+
         const postEl = document.getElementById('post-text');
         const handleEl = document.getElementById('post-handle');
         const domainEl = document.getElementById('card-domain');
         const quotedEl = document.getElementById('quoted-text');
-        const tasteHideEl = document.getElementById('taste-hide');
-        const tasteKeepEl = document.getElementById('taste-keep');
         const likesEl = document.getElementById('likes');
         const bookmarksEl = document.getElementById('bookmarks');
         const adEl = document.getElementById('is-ad');
-        const strictnessChoices = document.getElementById('strictness-choices');
-        const strictnessInputs = [...document.querySelectorAll('input[name="strictness"]')];
-        const presetButtons = [...document.querySelectorAll('[data-preset]')];
+        const contextToggle = document.getElementById('context-toggle');
+        const contextDrawer = document.getElementById('context-drawer');
+        const composerClearBtn = document.getElementById('composer-clear');
+        const siftComposerBtn = document.getElementById('sift-composer-btn');
+        const composerCard = document.getElementById('composer-card');
+        const composerMirror = document.getElementById('composer-mirror');
+        const composerSiftedRow = document.getElementById('composer-sifted-row');
+        const composerSiftedNote = document.getElementById('composer-sifted-note');
+        const composerRestoreBtn = document.getElementById('composer-restore-btn');
 
-        const engineStatus = document.getElementById('engine-status');
-        const engineStatusText = document.getElementById('engine-status-text');
-        const feedPreview = document.getElementById('feed-preview');
-        const feedNote = document.getElementById('feed-note');
-        const verdictBadge = document.getElementById('verdict-badge');
-        const scorePct = document.getElementById('score-pct');
-        const scoreMeta = document.getElementById('score-meta');
-        const meterFill = document.getElementById('meter-fill');
-        const meterCutoff = document.getElementById('meter-cutoff');
-        const breakdownBody = document.getElementById('breakdown-body');
-        const statsStrip = document.getElementById('stats-strip');
-        const allSignalsBody = document.getElementById('all-signals-body');
+        const themeToggle = document.getElementById('theme-toggle');
+        const sunIcon = document.getElementById('theme-icon-sun');
+        const moonIcon = document.getElementById('theme-icon-moon');
 
-        for (const [key, def] of Object.entries(Xift.SIGNALS)) {
-          addRow(allSignalsBody, [
-            { text: key },
-            { text: def.label },
-            { text: formatWeight(def.weight), className: `num ${def.weight >= 0 ? 'pos' : 'neg'}` },
-          ]);
+        // --- Theme Management ---
+        function applyTheme(mode) {
+          if (mode === 'dark' || mode === 'light') {
+            document.documentElement.setAttribute('data-theme', mode);
+          } else {
+            document.documentElement.removeAttribute('data-theme');
+          }
+          const isDark =
+            mode === 'dark' ||
+            (mode !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+          sunIcon.toggleAttribute('hidden', !isDark);
+          moonIcon.toggleAttribute('hidden', isDark);
+        }
+
+        const params = new URLSearchParams(location.search);
+        const urlTheme = params.get('theme');
+        let currentTheme = urlTheme === 'dark' || urlTheme === 'light' ? urlTheme : null;
+        applyTheme(currentTheme);
+
+        themeToggle.addEventListener('click', () => {
+          const isCurrentlyDark =
+            currentTheme === 'dark' ||
+            (currentTheme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+          currentTheme = isCurrentlyDark ? 'light' : 'dark';
+          applyTheme(currentTheme);
+        });
+
+        // --- Helpers ---
+        function formatWeight(w) {
+          return (w >= 0 ? '+' : '') + w.toFixed(2);
         }
 
         function currentStrictness() {
-          return strictnessInputs.find((input) => input.checked)?.value || 'balanced';
+          return strictnessInputs.find((i) => i.checked)?.value || 'balanced';
         }
 
-        function updateThumb() {
-          const idx = strictnessInputs.findIndex((input) => input.checked);
-          strictnessChoices.style.setProperty('--at', String(Math.max(0, idx)));
+        function currentThreshold() {
+          return Xift.THRESHOLDS[currentStrictness()];
         }
 
-        function render() {
-          const strictness = currentStrictness();
-          const threshold = Xift.THRESHOLDS[strictness];
-          const post = {
-            id: 'demo',
+        function activeTasteRules() {
+          const rules = [];
+          for (const id of activePresetChips) {
+            const def = PRESET_CHIPS[id];
+            if (!def) continue;
+            const entry = { text: def.text, y: def.y };
+            if (embedder) entry.v = Xift.packVector(embedder.embed(def.text));
+            rules.push(entry);
+          }
+          for (const r of customRules) {
+            const entry = { text: r.text, y: r.y };
+            if (embedder && !r.text.startsWith('@') && !/^domain:/i.test(r.text)) {
+              entry.v = Xift.packVector(embedder.embed(r.text));
+            }
+            rules.push(entry);
+          }
+          return rules;
+        }
+
+        function composerPost() {
+          return {
+            id: 'composer-draft',
             text: postEl.value,
             handle: handleEl.value.trim().replace(/^@+/, ''),
             cardDomain: domainEl.value.trim(),
@@ -1871,180 +3605,799 @@ Xift.importModel = (raw) => {
             bookmarks: Math.max(0, Number(bookmarksEl.value) || 0),
             ad: adEl.checked,
           };
-          const tasteRules = [...parseRuleLines(tasteHideEl.value, 1), ...parseRuleLines(tasteKeepEl.value, 0)];
-          const result = inspectPost(post, tasteRules);
+        }
+
+        function formatCount(n) {
+          if (n >= 1000) return (n / 1000).toFixed(1).replace(/\.0$/, '') + 'K';
+          return String(n);
+        }
+
+        function createSvg(viewBox, paths) {
+          const ns = 'http://www.w3.org/2000/svg';
+          const svg = document.createElementNS(ns, 'svg');
+          svg.setAttribute('viewBox', viewBox);
+          svg.setAttribute('aria-hidden', 'true');
+          for (const spec of paths) {
+            const el = document.createElementNS(ns, spec.tag);
+            for (const [k, v] of Object.entries(spec.attrs)) el.setAttribute(k, v);
+            svg.appendChild(el);
+          }
+          return svg;
+        }
+
+        function sieveGlyph() {
+          return createSvg('0 0 16 16', [
+            { tag: 'path', attrs: { class: 'xift-leg', d: 'M3.5 3.5 12.5 12.5' } },
+            { tag: 'path', attrs: { class: 'xift-leg', d: 'M12.5 3.5 9.6 6.4' } },
+            { tag: 'circle', attrs: { class: 'xift-speck', cx: '6.9', cy: '9.1', r: '1.2' } },
+            { tag: 'circle', attrs: { class: 'xift-speck', cx: '4.9', cy: '11.1', r: '1.2' } },
+            { tag: 'circle', attrs: { class: 'xift-speck', cx: '2.8', cy: '13.2', r: '1.6' } },
+          ]);
+        }
+
+        function metricItem(kind, value, highlight = false) {
+          const span = document.createElement('span');
+          span.className = 'metric' + (highlight ? ' saved-hi' : '');
+          const iconPaths = {
+            reply: [{ tag: 'path', attrs: { d: 'M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z' } }],
+            repost: [{ tag: 'path', attrs: { d: 'M17 1l4 4-4 4M3 11V9a4 4 0 0 1 4-4h14M7 23l-4-4 4-4M21 13v2a4 4 0 0 1-4 4H3' } }],
+            like: [{ tag: 'path', attrs: { d: 'M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z' } }],
+            bookmark: [{ tag: 'path', attrs: { d: 'M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z' } }],
+          };
+          span.append(createSvg('0 0 24 24', iconPaths[kind]), document.createTextNode(formatCount(value)));
+          return span;
+        }
+
+        // --- Build 6 Realistic X Feed Cards ---
+        function buildFeed() {
+          feedListEl.textContent = '';
+          for (const post of FEED_POSTS) {
+            const slot = document.createElement('div');
+            slot.className = 'feed-slot';
+            slot.dataset.postId = post.id;
+
+            const row = document.createElement('div');
+            row.className = 'xift-row';
+            row.hidden = true;
+            const dot = document.createElement('span');
+            dot.className = 'xift-dot';
+            const note = document.createElement('span');
+            note.className = 'xift-note';
+            const scoreRowEl = document.createElement('span');
+            scoreRowEl.className = 'row-score';
+            const peekBtn = document.createElement('button');
+            peekBtn.type = 'button';
+            peekBtn.textContent = 'Peek';
+            const keepBtn = document.createElement('button');
+            keepBtn.type = 'button';
+            keepBtn.className = 'xift-keep';
+            keepBtn.textContent = 'Not slop';
+            row.append(dot, note, scoreRowEl, peekBtn, keepBtn);
+
+            row.addEventListener('click', (e) => {
+              if (e.target.closest('button')) return;
+              selectFeedPost(post.id, true);
+            });
+
+            peekBtn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              if (row.hasAttribute('data-xift-fresh')) return;
+              togglePeek(post.id);
+            });
+
+            keepBtn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              if (row.hasAttribute('data-xift-fresh')) return;
+              trainFeedPost(post.id, false);
+            });
+
+            const article = document.createElement('article');
+            article.className = 'x-post';
+
+            const avatar = document.createElement('div');
+            avatar.className = 'avatar';
+            avatar.style.background = post.color;
+            avatar.textContent = post.initials;
+            avatar.setAttribute('aria-hidden', 'true');
+
+            const main = document.createElement('div');
+            main.className = 'post-main';
+
+            const head = document.createElement('div');
+            head.className = 'post-head';
+
+            const author = document.createElement('div');
+            author.className = 'post-author';
+            const nameEl = document.createElement('span');
+            nameEl.className = 'post-name';
+            nameEl.textContent = post.name;
+            const handleSpan = document.createElement('span');
+            handleSpan.className = 'post-handle';
+            handleSpan.textContent = '@' + post.handle + ' · ' + post.age;
+            author.append(nameEl, handleSpan);
+
+            const headRight = document.createElement('div');
+            headRight.className = 'post-head-right';
+            const scoreChipEl = document.createElement('span');
+            scoreChipEl.className = 'score-chip';
+            scoreChipEl.textContent = '0%';
+
+            const slopBtn = document.createElement('button');
+            slopBtn.type = 'button';
+            slopBtn.className = 'xift-mark';
+            slopBtn.title = 'Sift this post and teach the model';
+            slopBtn.setAttribute('aria-label', 'Mark @' + post.handle + ' as slop');
+            const slopWord = document.createElement('span');
+            slopWord.textContent = 'Slop';
+            slopBtn.append(sieveGlyph(), slopWord);
+
+            slopBtn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              SiftFX.shedPill(slopBtn);
+              trainFeedPost(post.id, true);
+            });
+
+            headRight.append(scoreChipEl, slopBtn);
+            head.append(author, headRight);
+
+            const bodyEl = document.createElement('div');
+            bodyEl.className = 'post-body';
+            bodyEl.setAttribute('data-testid', 'tweetText');
+            bodyEl.textContent = post.text;
+
+            main.append(head, bodyEl);
+
+            if (post.quotedText) {
+              const qBox = document.createElement('div');
+              qBox.className = 'quote-box';
+              const qHead = document.createElement('div');
+              qHead.className = 'quote-head';
+              const qDot = document.createElement('span');
+              qDot.className = 'quote-dot';
+              qDot.textContent = (post.quotedHandle || 'Q').slice(0, 1).toUpperCase();
+              const qHandle = document.createElement('span');
+              qHandle.textContent = '@' + (post.quotedHandle || 'quote');
+              qHead.append(qDot, qHandle);
+              const qTxt = document.createElement('div');
+              qTxt.textContent = post.quotedText;
+              qBox.append(qHead, qTxt);
+              main.append(qBox);
+            }
+
+            if (post.cardDomain) {
+              const lCard = document.createElement('div');
+              lCard.className = 'link-card';
+              const lIco = document.createElement('div');
+              lIco.className = 'link-card-ico';
+              lIco.append(
+                createSvg('0 0 24 24', [
+                  { tag: 'path', attrs: { d: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z', stroke: 'currentColor', 'stroke-width': '1.7', fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' } },
+                  { tag: 'path', attrs: { d: 'M14 2v6h6M8 13h8M8 17h5', stroke: 'currentColor', 'stroke-width': '1.7', fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' } },
+                ])
+              );
+              const lMeta = document.createElement('div');
+              lMeta.className = 'link-card-meta';
+              const lDom = document.createElement('div');
+              lDom.className = 'link-domain';
+              lDom.textContent = post.cardDomain;
+              const lTitle = document.createElement('div');
+              lTitle.className = 'link-title';
+              lTitle.textContent = post.cardTitle || post.cardDomain;
+              lMeta.append(lDom, lTitle);
+              lCard.append(lIco, lMeta);
+              main.append(lCard);
+            }
+
+            const metrics = document.createElement('div');
+            metrics.className = 'post-metrics';
+            const saveRatio = post.likes > 0 ? post.bookmarks / post.likes : 0;
+            metrics.append(
+              metricItem('reply', post.replies),
+              metricItem('repost', post.reposts),
+              metricItem('like', post.likes),
+              metricItem('bookmark', post.bookmarks, saveRatio >= 0.25)
+            );
+            main.append(metrics);
+
+            article.append(avatar, main);
+            article.addEventListener('click', (e) => {
+              if (e.target.closest('button')) return;
+              selectFeedPost(post.id, true);
+            });
+
+            slot.append(row, article);
+            feedListEl.append(slot);
+
+            cardState.set(post.id, {
+              post,
+              slot,
+              row,
+              article,
+              noteEl: note,
+              scoreRowEl,
+              scoreChipEl,
+              peekBtn,
+              keepBtn,
+              slopBtn,
+              hidden: false,
+              cancel: null,
+            });
+          }
+        }
+
+        function setMobileTab(tab) {
+          stageEl.dataset.mobileTab = tab;
+          mobileTabInputs.forEach((i) => {
+            i.checked = i.value === tab;
+          });
+          mobileTabChoices.style.setProperty('--at', tab === 'feed' ? '0' : '1');
+        }
+
+        function selectFeedPost(id, jumpMobile = false) {
+          selectedTarget = { kind: 'feed', id };
+          for (const [pid, st] of cardState) {
+            st.slot.classList.toggle('is-selected', pid === id);
+          }
+          renderInspector();
+          if (jumpMobile && matchMedia('(max-width: 920px)').matches) {
+            setMobileTab('inspect');
+          }
+        }
+
+        function selectComposer() {
+          selectedTarget = { kind: 'composer' };
+          for (const st of cardState.values()) {
+            st.slot.classList.remove('is-selected');
+          }
+          renderInspector();
+        }
+
+        function noteTextFor(post, result) {
+          if (result.mine) return 'Sifted by you · @' + post.handle;
+          if (result.override) return 'Sifted @' + post.handle + ': ' + result.override.toLowerCase();
+          const reasons = result.reasons.join(', ') || 'reads like slop';
+          return 'Sifted @' + post.handle + ': ' + reasons;
+        }
+
+        function cancelCardAnim(st) {
+          if (st.cancel) {
+            st.cancel();
+            st.cancel = null;
+          }
+        }
+
+        function togglePeek(id) {
+          const st = cardState.get(id);
+          if (!st) return;
+          cancelCardAnim(st);
+          if (peekedIds.has(id)) {
+            peekedIds.delete(id);
+            st.peekBtn.textContent = 'Peek';
+            st.slopBtn.hidden = false;
+            st.cancel = SiftFX.siftOut(st.article, st.row, () => {
+              st.article.setAttribute('data-xift-hidden', '');
+              st.cancel = null;
+            });
+          } else {
+            peekedIds.add(id);
+            st.peekBtn.textContent = 'Sift it';
+            st.slopBtn.hidden = true;
+            st.article.removeAttribute('data-xift-hidden');
+            st.cancel = SiftFX.peek(st.article, () => {
+              st.cancel = null;
+            });
+          }
+        }
+
+        function trainFeedPost(id, isSlop) {
+          const st = cardState.get(id);
+          if (!st) return;
+          const post = st.post;
+          const scoring = Xift.scoringText(post);
+          const vec = embedder && scoring ? embedder.embed(scoring) : null;
+          const weight = isSlop ? Xift.LABEL_WEIGHTS.slop : Xift.LABEL_WEIGHTS.keep;
+
+          const t0 = performance.now();
+          Xift.train(liveModel, post, vec, isSlop, weight, Xift.SEEDS, { mine: isSlop });
+          lastTrainMs = Math.max(1, Math.round(performance.now() - t0));
+
+          peekedIds.delete(id);
+          selectedTarget = { kind: 'feed', id };
+          for (const [pid, item] of cardState) {
+            item.slot.classList.toggle('is-selected', pid === id);
+          }
+
+          syncFeed({ animate: true });
+          flashTelemetry('Trained in ' + lastTrainMs + ' ms');
+        }
+
+        let flashTimer = null;
+        function flashTelemetry(msg) {
+          clearTimeout(flashTimer);
+          telemetryPill.classList.add('flash');
+          telemetryDetailEl.textContent = msg;
+          flashTimer = setTimeout(() => {
+            telemetryPill.classList.remove('flash');
+            updateTelemetryText();
+          }, 2200);
+        }
+
+        function updateTelemetryText() {
+          const rulesCount = activePresetChips.size + customRules.length;
+          const parts = [];
+          if (liveModel.labels > 0) parts.push(liveModel.labels + ' trained');
+          else parts.push('7.7 MB JS');
+          if (rulesCount > 0) parts.push(rulesCount + (rulesCount === 1 ? ' rule' : ' rules'));
+          parts.push('0 cloud');
+          telemetryDetailEl.textContent = parts.join(' · ');
+        }
+
+        function syncFeed({ animate = false, staggerMs = 0 } = {}) {
+          const threshold = currentThreshold();
+          const rules = activeTasteRules();
+          let siftedCount = 0;
+          let siftAnimIdx = 0;
+
+          const t0 = performance.now();
+          for (const post of FEED_POSTS) {
+            const st = cardState.get(post.id);
+            const res = inspectPost(post, rules, liveModel);
+            const shouldHide = res.score >= threshold;
+            const pct = Math.round(res.score * 100);
+            if (shouldHide) siftedCount += 1;
+
+            st.scoreRowEl.textContent = pct + '%';
+            st.scoreChipEl.textContent = pct + '%';
+            st.scoreChipEl.className = 'score-chip' + (shouldHide ? ' hot' : res.score >= 0.25 ? ' mid' : '');
+            st.noteEl.textContent = noteTextFor(post, res);
+            st.noteEl.title = st.noteEl.textContent;
+
+            const wasHidden = st.hidden;
+            st.hidden = shouldHide;
+
+            if (shouldHide && !wasHidden) {
+              peekedIds.delete(post.id);
+              st.peekBtn.textContent = 'Peek';
+              st.slopBtn.hidden = false;
+              cancelCardAnim(st);
+              if (animate) {
+                const delay = staggerMs * siftAnimIdx++;
+                const runOut = () => {
+                  st.row.hidden = true;
+                  st.cancel = SiftFX.siftOut(st.article, st.row, () => {
+                    st.article.setAttribute('data-xift-hidden', '');
+                    st.cancel = null;
+                  });
+                };
+                if (delay > 0) {
+                  const timer = setTimeout(runOut, delay);
+                  st.cancel = () => clearTimeout(timer);
+                } else {
+                  runOut();
+                }
+              } else {
+                st.row.hidden = false;
+                st.article.setAttribute('data-xift-hidden', '');
+              }
+            } else if (!shouldHide && wasHidden) {
+              peekedIds.delete(post.id);
+              st.peekBtn.textContent = 'Peek';
+              st.slopBtn.hidden = false;
+              cancelCardAnim(st);
+              if (animate) {
+                st.article.removeAttribute('data-xift-hidden');
+                st.cancel = SiftFX.siftIn(st.article, st.row, () => {
+                  st.row.hidden = true;
+                  st.cancel = null;
+                });
+              } else {
+                st.row.hidden = true;
+                st.article.removeAttribute('data-xift-hidden');
+              }
+            } else if (!shouldHide) {
+              st.row.hidden = true;
+              st.article.removeAttribute('data-xift-hidden');
+              st.slopBtn.hidden = false;
+            } else if (!peekedIds.has(post.id)) {
+              st.row.hidden = false;
+              st.article.setAttribute('data-xift-hidden', '');
+            }
+          }
+          const elapsed = (performance.now() - t0) / FEED_POSTS.length;
+          lastScoreMs = elapsed;
+
+          const keptCount = FEED_POSTS.length - siftedCount;
+          siftedRatioEl.textContent = siftedCount + '/' + FEED_POSTS.length + ' sifted';
+          feedSummaryEl.textContent = keptCount + ' visible · ' + siftedCount + ' sifted';
+          if (!telemetryPill.classList.contains('flash')) updateTelemetryText();
+
+          if (embedState === 'ready') {
+            const msTxt = lastScoreMs < 0.05 ? '<0.05 ms' : lastScoreMs.toFixed(2) + ' ms';
+            engineStatusTextEl.textContent = 'Potion-8M · ' + msTxt;
+          }
+
+          renderInspector();
+        }
+
+        const SHORT_SIGNAL_LABELS = {
+          bait: 'Engagement bait',
+          grift: 'Money / growth pitch',
+          hype: 'Hype phrasing',
+          alarm: 'Alarm headline',
+          broetry: 'Broetry layout',
+          broetry_short: 'Short broetry',
+          cliche: 'Viral cliche',
+          emoji: 'Heavy emoji',
+          hashtags: 'Hashtag stack',
+          shouting: 'All-caps shouting',
+          thread: 'Thread hook',
+          saved: 'High save ratio',
+          substantive: 'Long-form note',
+          link: 'External link',
+          short: 'Very short post',
+        };
+
+        // --- Visual Inspector (Arc Gauge + Diverging Feature Bars) ---
+        const ARC_LEN = 270.18;
+
+        function addDivergingBar(label, weight, strong = false, neutral = false) {
+          const row = document.createElement('div');
+          row.className = 'bar-row';
+
+          const lbl = document.createElement('span');
+          lbl.className = 'bar-label' + (strong ? ' strong' : '');
+          lbl.textContent = label;
+          lbl.title = label;
+
+          const track = document.createElement('div');
+          track.className = 'bar-track';
+          const zero = document.createElement('span');
+          zero.className = 'bar-zero';
+
+          const seg = document.createElement('span');
+          const pct = Math.min(50, (Math.abs(weight) / 4.2) * 50);
+          seg.className = 'bar-seg ' + (weight >= 0 ? 'pos' : 'neg') + (neutral ? ' neutral' : '');
+          seg.style.width = Math.max(1.5, pct).toFixed(1) + '%';
+          track.append(zero, seg);
+
+          const val = document.createElement('span');
+          val.className = 'bar-val' + (neutral ? '' : weight > 0.005 ? ' pos' : weight < -0.005 ? ' neg' : '');
+          val.textContent = formatWeight(weight);
+
+          row.append(lbl, track, val);
+          barsListEl.append(row);
+        }
+
+        function renderInspector() {
+          const strictness = currentStrictness();
+          const threshold = Xift.THRESHOLDS[strictness];
+          const rules = activeTasteRules();
+
+          let post;
+          let labelText;
+          if (selectedTarget.kind === 'composer') {
+            post = composerPost();
+            labelText = post.handle ? '@' + post.handle + ' (draft)' : 'Your post';
+          } else {
+            const found = FEED_POSTS.find((p) => p.id === selectedTarget.id) || FEED_POSTS[0];
+            post = found;
+            labelText = '@' + found.handle;
+          }
+
+          const t0 = performance.now();
+          const result = inspectPost(post, rules, liveModel);
+          const dt = performance.now() - t0;
           const hidden = result.score >= threshold;
           const pct = result.score * 100;
 
-          feedPreview.classList.toggle('hidden-post', hidden);
-          feedPreview.classList.toggle('shown-post', !hidden);
-          if (hidden) {
-            const reasonText = result.reasons.join(', ') || 'your settings';
-            const prefix = post.handle ? `Sifted @${post.handle}: ` : 'Sifted: ';
-            feedNote.textContent = `${prefix}${reasonText}`;
-            verdictBadge.textContent = 'Hidden';
-          } else {
-            feedNote.textContent = result.override || 'Shown in feed (below hide threshold)';
-            verdictBadge.textContent = 'Kept';
-          }
+          inspTargetLabel.textContent = labelText;
+          inspSpeedEl.textContent = (dt < 0.05 ? '<0.05' : dt.toFixed(2)) + ' ms';
+          verdictBadge.classList.toggle('sifted', hidden);
+          verdictText.textContent = hidden ? 'Sifted' : 'Kept';
+          scoreMetaEl.textContent = THRESHOLD_NAMES[strictness] + ' · ' + Math.round(threshold * 100) + '%';
 
-          scorePct.textContent = `${pct.toFixed(1)}%`;
-          scoreMeta.textContent = result.ad
-            ? 'Ads are always hidden'
+          const frac = Math.max(0.008, Math.min(1, result.score));
+          gaugeFillEl.style.strokeDashoffset = (ARC_LEN * (1 - frac)).toFixed(2);
+          gaugeFillEl.classList.toggle('over', hidden);
+          const tickAngle = -90 + threshold * 180;
+          gaugeTickEl.style.transform = 'rotate(' + tickAngle.toFixed(1) + 'deg)';
+
+          scorePctEl.textContent = pct.toFixed(1) + '%';
+          gaugeSubEl.textContent = result.ad
+            ? 'Ad always sifted'
             : result.override
               ? result.override
-              : `Logit ${formatWeight(result.logit)} | Cutoff ${Math.round(threshold * 100)}% (${THRESHOLD_NAMES[strictness]})`;
+              : 'Logit ' + formatWeight(result.logit);
 
-          meterFill.style.width = `${Math.max(1.5, Math.min(100, pct))}%`;
-          meterFill.classList.toggle('over', hidden);
-          meterCutoff.style.left = `${threshold * 100}%`;
-
-          clearChildren(breakdownBody);
-          if (result.ad) {
-            addRow(breakdownBody, [
-              { text: 'Marked as Ad' },
-              { text: 'Ads bypass the score and are always hidden' },
-              { text: '100%', className: 'num pos' },
-            ]);
-          } else if (result.override) {
-            addRow(breakdownBody, [
-              { text: result.override },
-              { text: 'Exact @handle or domain: rule overrides model score' },
-              { text: `${pct.toFixed(0)}%`, className: `num ${hidden ? 'pos' : 'neg'}` },
-            ]);
+          barsListEl.textContent = '';
+          if (result.ad || result.override) {
+            const banner = document.createElement('div');
+            banner.className = 'override-banner ' + (hidden ? 'hot' : 'safe');
+            const left = document.createElement('span');
+            left.textContent = result.ad ? 'Marked as Ad' : result.override;
+            const right = document.createElement('strong');
+            right.textContent = hidden ? '100%' : '0%';
+            banner.append(left, right);
+            barsListEl.append(banner);
           } else {
-            addRow(breakdownBody, [
-              { text: 'Base bias' },
-              { text: 'Hiding requires evidence above 0', className: 'muted' },
-              { text: formatWeight(baseModel.bias), className: 'num muted' },
-            ]);
-
-            const sortedSignals = [...result.signals].sort(
-              (a, b) => Math.abs(Xift.SIGNALS[b].weight) - Math.abs(Xift.SIGNALS[a].weight)
-            );
-            for (const name of sortedSignals) {
-              const def = Xift.SIGNALS[name];
-              addRow(breakdownBody, [
-                { text: `${def.label} (${name})` },
-                { text: 'Shipped writing signal', className: 'muted' },
-                { text: formatWeight(def.weight), className: `num ${def.weight >= 0 ? 'pos' : 'neg'}` },
-              ]);
+            const items = [];
+            if (embedState === 'ready') {
+              items.push({ label: 'Potion-8M', weight: result.embContrib, strong: true, neutral: false });
             }
-
-            addRow(breakdownBody, [
-              { text: 'Hashed n-grams (Ng2k)' },
-              { text: `${result.ngCount} active word/char buckets`, className: 'muted' },
-              { text: formatWeight(result.ngContrib), className: `num ${result.ngContrib >= 0 ? 'pos' : 'neg'}` },
-            ]);
-
-            addRow(breakdownBody, [
-              { text: 'Static embedding (Potion-8M)' },
-              {
-                text:
-                  embedState === 'ready'
-                    ? '256-dim int8 WordPiece lookup (live)'
-                    : embedState === 'loading'
-                      ? 'Loading ./model/potion.bin...'
-                      : 'Unavailable on file:// (serve docs/ over HTTP)',
-                className: 'muted',
-              },
-              {
-                text: embedState === 'ready' ? formatWeight(result.embContrib) : '+0.00',
-                className: `num ${embedState === 'ready' ? (result.embContrib >= 0 ? 'pos' : 'neg') : 'muted'}`,
-              },
-            ]);
-
-            if (Math.abs(result.tasteContrib) > 1e-4) {
-              addRow(breakdownBody, [
-                { text: 'Taste rules (NL margin)' },
-                { text: 'Seed-centered hinged cosine boost / shield', className: 'muted' },
-                { text: formatWeight(result.tasteContrib), className: `num ${result.tasteContrib >= 0 ? 'pos' : 'neg'}` },
-              ]);
+            items.push({ label: 'Ng2k (' + result.ngCount + ')', weight: result.ngContrib, strong: true, neutral: false });
+            for (const sw of result.signalWeights) {
+              const title = SHORT_SIGNAL_LABELS[sw.name] || (sw.label.charAt(0).toUpperCase() + sw.label.slice(1));
+              items.push({ label: title, weight: sw.weight, strong: true, neutral: false });
             }
-
-            addRow(
-              breakdownBody,
-              [
-                { text: 'Total score: sigmoid(logit)' },
-                { text: `1 / (1 + exp(-(${result.logit.toFixed(2)})))`, className: 'muted' },
-                { text: `${pct.toFixed(1)}%`, className: 'num' },
-              ],
-              'total-row'
-            );
+            if (Math.abs(result.tasteContrib) > 0.01) {
+              items.push({ label: 'Taste rules', weight: result.tasteContrib, strong: true, neutral: false });
+            }
+            if (Math.abs(result.authorContrib) > 0.01) {
+              items.push({ label: 'Learned @author', weight: result.authorContrib, strong: true, neutral: false });
+            }
+            if (Math.abs(result.domainContrib) > 0.01) {
+              items.push({ label: 'Learned domain', weight: result.domainContrib, strong: true, neutral: false });
+            }
+            items.sort((a, b) => Math.abs(b.weight) - Math.abs(a.weight));
+            for (const item of items.slice(0, 6)) {
+              addDivergingBar(item.label, item.weight, item.strong, item.neutral);
+            }
+            addDivergingBar('Base bias', liveModel.bias, false, true);
           }
 
           const s = result.stats;
-          statsStrip.textContent = `Words: ${s.words}  |  Lines: ${s.lines}  |  Emoji: ${s.emoji}  |  Hashtags: ${s.hashtags}  |  All-caps: ${s.capsWords}  |  Ng2k buckets: ${result.ngCount}`;
+          const chips = [s.words + ' words', result.ngCount + ' n-grams'];
+          if (s.lines > 1) chips.push(s.lines + ' lines');
+          if (s.emoji > 0) chips.push(s.emoji + ' emoji');
+          if (s.hashtags > 0) chips.push(s.hashtags + ' hashtags');
+          if (post.bookmarks > 0) chips.push(post.bookmarks + ' saves');
+          statsStripEl.textContent = chips.join(' · ');
         }
 
-        function applyPreset(name) {
-          const preset = PRESETS[name];
-          if (!preset) return;
-          postEl.value = preset.text;
-          handleEl.value = preset.handle || '';
-          domainEl.value = preset.cardDomain || '';
-          quotedEl.value = preset.quotedText || '';
-          likesEl.value = String(preset.likes);
-          bookmarksEl.value = String(preset.bookmarks);
-          adEl.checked = preset.ad;
-          presetButtons.forEach((btn) => btn.setAttribute('aria-pressed', String(btn.dataset.preset === name)));
-          render();
+        // --- Controls Wiring ---
+        function updateStrictnessThumb() {
+          const idx = strictnessInputs.findIndex((i) => i.checked);
+          strictnessChoices.style.setProperty('--at', String(Math.max(0, idx)));
         }
 
-        presetButtons.forEach((btn) => btn.addEventListener('click', () => applyPreset(btn.dataset.preset)));
-        [postEl, handleEl, domainEl, quotedEl, tasteHideEl, tasteKeepEl, likesEl, bookmarksEl, adEl].forEach((el) =>
-          el.addEventListener('input', () => {
-            if (el === postEl) presetButtons.forEach((btn) => btn.setAttribute('aria-pressed', 'false'));
-            render();
-          })
-        );
         strictnessInputs.forEach((input) =>
           input.addEventListener('change', () => {
-            updateThumb();
-            render();
+            updateStrictnessThumb();
+            syncFeed({ animate: true });
           })
         );
-        document.getElementById('taste-example-btn').addEventListener('click', () => {
-          tasteHideEl.value = 'crypto giveaways and 100x memecoin shills\n@hustledaily';
-          tasteKeepEl.value = 'PyTorch kernels, inference latency, and systems engineering\ndomain:arxiv.org';
-          render();
-        });
-        document.getElementById('taste-clear-btn').addEventListener('click', () => {
-          tasteHideEl.value = '';
-          tasteKeepEl.value = '';
-          render();
+
+        mobileTabInputs.forEach((input) =>
+          input.addEventListener('change', () => {
+            setMobileTab(input.value);
+          })
+        );
+
+        tasteChipsWrap.querySelectorAll('[data-chip-id]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const id = btn.dataset.chipId;
+            if (activePresetChips.has(id)) {
+              activePresetChips.delete(id);
+              btn.setAttribute('aria-pressed', 'false');
+              btn.textContent = '+ ' + PRESET_CHIPS[id].label;
+            } else {
+              activePresetChips.add(id);
+              btn.setAttribute('aria-pressed', 'true');
+              btn.textContent = PRESET_CHIPS[id].label;
+            }
+            syncFeed({ animate: true });
+          });
         });
 
-        updateThumb();
-        applyPreset('pitch');
+        addRuleToggle.addEventListener('click', () => {
+          addRuleToggle.hidden = true;
+          ruleInlineForm.hidden = false;
+          ruleInlineInput.focus();
+        });
 
-        // Lazy-load the 7.3 MB static Potion-8M table in the background for full extension parity.
+        ruleModeBtn.addEventListener('click', () => {
+          const next = ruleModeBtn.dataset.y === '1' ? '0' : '1';
+          ruleModeBtn.dataset.y = next;
+          ruleModeBtn.textContent = next === '1' ? 'Hide' : 'Keep';
+          ruleInlineInput.focus();
+        });
+
+        function closeRuleInput() {
+          ruleInlineForm.hidden = true;
+          addRuleToggle.hidden = false;
+          ruleInlineInput.value = '';
+        }
+
+        ruleInlineInput.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') closeRuleInput();
+        });
+
+        function renderCustomChips() {
+          tasteChipsWrap.querySelectorAll('.custom-chip').forEach((el) => el.remove());
+          const anchor = addRuleToggle.parentElement;
+          for (const rule of customRules) {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'taste-chip custom-chip';
+            btn.dataset.kind = rule.y ? 'hide' : 'keep';
+            btn.setAttribute('aria-pressed', 'true');
+            btn.textContent = (rule.y ? 'Hide: ' : 'Keep: ') + rule.text;
+            const x = document.createElement('span');
+            x.className = 'chip-x';
+            x.setAttribute('aria-hidden', 'true');
+            x.textContent = '×';
+            btn.append(x);
+            btn.addEventListener('click', () => {
+              customRules = customRules.filter((r) => r.id !== rule.id);
+              renderCustomChips();
+              syncFeed({ animate: true });
+            });
+            tasteChipsWrap.insertBefore(btn, anchor);
+          }
+        }
+
+        ruleInlineForm.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const text = ruleInlineInput.value.trim();
+          if (!text) {
+            closeRuleInput();
+            return;
+          }
+          const y = ruleModeBtn.dataset.y === '1' ? 1 : 0;
+          customRules.push({ id: String(Date.now()) + Math.random(), text, y });
+          renderCustomChips();
+          closeRuleInput();
+          syncFeed({ animate: true });
+        });
+
+        replayBtn.addEventListener('click', () => {
+          for (const post of FEED_POSTS) {
+            const st = cardState.get(post.id);
+            cancelCardAnim(st);
+            peekedIds.delete(post.id);
+            st.peekBtn.textContent = 'Peek';
+            st.slopBtn.hidden = false;
+            st.row.hidden = true;
+            st.article.removeAttribute('data-xift-hidden');
+            st.hidden = false;
+          }
+          setTimeout(() => {
+            syncFeed({ animate: true, staggerMs: 130 });
+          }, 180);
+        });
+
+        resetBtn.addEventListener('click', () => {
+          liveModel = Xift.newModel(Xift.SEEDS);
+          activePresetChips.clear();
+          customRules = [];
+          peekedIds.clear();
+          lastTrainMs = null;
+          tasteChipsWrap.querySelectorAll('[data-chip-id]').forEach((btn) => {
+            const id = btn.dataset.chipId;
+            btn.setAttribute('aria-pressed', 'false');
+            btn.textContent = '+ ' + PRESET_CHIPS[id].label;
+          });
+          renderCustomChips();
+          strictnessInputs.forEach((i) => {
+            i.checked = i.value === 'balanced';
+          });
+          updateStrictnessThumb();
+          syncFeed({ animate: true });
+        });
+
+        // --- Composer Wiring ---
+        function restoreComposer(animate = false) {
+          if (!composerSifted) return;
+          composerSifted = false;
+          if (composerCancel) {
+            composerCancel();
+            composerCancel = null;
+          }
+          composerCard.classList.remove('crumbling');
+          composerCard.removeAttribute('data-xift-hidden');
+          if (animate) {
+            composerCancel = SiftFX.siftIn(composerCard, composerSiftedRow, () => {
+              composerSiftedRow.hidden = true;
+              composerCancel = null;
+            });
+          } else {
+            composerSiftedRow.hidden = true;
+          }
+        }
+
+        function syncComposerControls() {
+          const hasText = postEl.value.trim().length > 0 || adEl.checked;
+          siftComposerBtn.disabled = !hasText;
+          composerClearBtn.hidden = !hasText;
+        }
+
+        [postEl, handleEl, domainEl, quotedEl, likesEl, bookmarksEl, adEl].forEach((el) =>
+          el.addEventListener('input', () => {
+            if (composerSifted) restoreComposer(false);
+            syncComposerControls();
+            selectComposer();
+          })
+        );
+
+        postEl.addEventListener('focus', () => {
+          if (postEl.value.trim().length > 0) selectComposer();
+        });
+
+        composerClearBtn.addEventListener('click', () => {
+          if (composerSifted) restoreComposer(false);
+          postEl.value = '';
+          handleEl.value = '';
+          domainEl.value = '';
+          quotedEl.value = '';
+          likesEl.value = '0';
+          bookmarksEl.value = '0';
+          adEl.checked = false;
+          syncComposerControls();
+          selectFeedPost('feed-bait', false);
+        });
+
+        contextToggle.addEventListener('click', () => {
+          const open = contextDrawer.hidden;
+          contextDrawer.hidden = !open;
+          contextToggle.setAttribute('aria-expanded', String(open));
+        });
+
+        siftComposerBtn.addEventListener('click', () => {
+          const post = composerPost();
+          if (!post.text.trim() && !post.ad) return;
+          selectComposer();
+          const result = inspectPost(post, activeTasteRules(), liveModel);
+          const reasons = result.reasons.join(', ') || 'sifted by you';
+          composerSiftedNote.textContent = 'Sifted: ' + reasons + ' (' + Math.round(result.score * 100) + '%)';
+          composerMirror.textContent = post.text || '(Marked as Ad)';
+          composerCard.classList.add('crumbling');
+          composerSifted = true;
+          if (composerCancel) composerCancel();
+          composerSiftedRow.hidden = true;
+          composerCancel = SiftFX.siftOut(composerCard, composerSiftedRow, () => {
+            composerCard.setAttribute('data-xift-hidden', '');
+            composerCard.classList.remove('crumbling');
+            composerCancel = null;
+          });
+        });
+
+        composerRestoreBtn.addEventListener('click', () => restoreComposer(true));
+
+        // --- Boot ---
+        buildFeed();
+        updateStrictnessThumb();
+        syncComposerControls();
+        if (params.get('tab') === 'inspect') setMobileTab('inspect');
+        selectFeedPost('feed-bait', false);
+        syncFeed({ animate: false });
+
         if (location.protocol === 'file:') {
           embedState = 'offline';
-          engineStatusText.textContent = 'Instant mode: 15 signals + Ng2k active (serve docs/ over HTTP for Potion-8M)';
-          render();
+          engineStatusTextEl.textContent = 'Ng2k + 15 signals (HTTP for Potion-8M)';
+          syncFeed({ animate: false });
         } else {
           Promise.all([
             fetch('./model/potion.bin').then((r) => {
-              if (!r.ok) throw new Error(`HTTP ${r.status}`);
+              if (!r.ok) throw new Error('HTTP ' + r.status);
               return r.arrayBuffer();
             }),
             fetch('./model/vocab.txt').then((r) => {
-              if (!r.ok) throw new Error(`HTTP ${r.status}`);
+              if (!r.ok) throw new Error('HTTP ' + r.status);
               return r.text();
             }),
           ])
             .then(([buf, vocab]) => {
               embedder = Xift.loadEmbedder(buf, vocab);
               embedState = 'ready';
-              engineStatus.classList.add('live');
-              engineStatusText.textContent = 'Full v0.4 engine active: Potion-8M (256d) + Ng2k (2,048d) + 15 signals';
-              render();
+              // Warm up JIT once so the displayed per-post latency reflects real steady state.
+              embedder.embed(FEED_POSTS[0].text);
+              engineStatusEl.classList.add('live');
+              syncFeed({ animate: false });
             })
             .catch(() => {
               embedState = 'offline';
-              engineStatusText.textContent = 'Instant mode: 15 signals + Ng2k active (Potion-8M unavailable here)';
-              render();
+              engineStatusTextEl.textContent = 'Ng2k + 15 signals';
+              syncFeed({ animate: false });
             });
         }
       }
