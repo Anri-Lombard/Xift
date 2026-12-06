@@ -2,7 +2,9 @@
 
 A Chrome extension that hides attention-grabbing slop on your X home feed and reply threads. A compact static embedding table runs in plain JavaScript inside your browser, so there is no AI service, no WebAssembly runtime, and no running cost. Nothing leaves your browser.
 
-![Xift hiding posts on an example feed, with its popup open](store/screenshot-1280x800.png)
+**[Try the live visual playground -> https://anri-lombard.github.io/Xift/](https://anri-lombard.github.io/Xift/)**
+
+[![Xift live visual playground showing sifted feed posts, an amber score gauge, and diverging factor bars](docs/playground-preview.png)](https://anri-lombard.github.io/Xift/)
 
 ## Install
 
@@ -10,7 +12,7 @@ A Chrome extension that hides attention-grabbing slop on your X home feed and re
 2. Click **Load unpacked** and choose this folder.
 3. Open or reload `x.com/home`.
 
-You can test the full v0.4 scoring engine without installing the extension by opening [docs/index.html](docs/index.html). Writing signals and hashed n-grams score at 0 ms, and serving `docs/` over HTTP or GitHub Pages also loads the bundled 7.3 MB `potion-base-8M` table for live extension parity and taste rules.
+You can test the full v0.4 scoring engine without installing the extension at [anri-lombard.github.io/Xift](https://anri-lombard.github.io/Xift/), or locally by serving `docs/index.html` over HTTP. Writing signals and hashed n-grams score at 0 ms, and serving over HTTP or GitHub Pages also loads the bundled 7.3 MB `potion-base-8M` table for live extension parity and taste rules.
 
 ## What it looks at
 
